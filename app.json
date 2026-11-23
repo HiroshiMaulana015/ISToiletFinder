@@ -1,0 +1,45 @@
+{
+  "expo": {
+    "name": "Tuvalet Bul",
+    "slug": "tuvalet-bul",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "scheme": "tuvaletbul",
+    "userInterfaceStyle": "light",
+    "newArchEnabled": true,
+    "splash": {
+      "resizeMode": "contain",
+      "backgroundColor": "#0284C7"
+    },
+    "ios": {
+      "supportsTablet": false,
+      "infoPlist": {
+        "NSLocationWhenInUseUsageDescription": "Tuvalet Bul uses your location to show nearby public toilets in Istanbul.",
+        "NSPhotoLibraryUsageDescription": "Tuvalet Bul lets you attach a photo when adding or updating a toilet.",
+        "NSCameraUsageDescription": "Tuvalet Bul lets you take a photo when adding or updating a toilet."
+      }
+    },
+    "android": {
+      "permissions": [
+        "ACCESS_COARSE_LOCATION",
+        "ACCESS_FINE_LOCATION"
+      ]
+    },
+    "plugins": [
+      "expo-router",
+      "expo-sqlite",
+      [
+        "expo-location",
+        {
+          "locationAlwaysAndWhenInUsePermission": "Tuvalet Bul uses your location to show nearby public toilets in Istanbul."
+        }
+      ],
+      [
+        "expo-image-picker",
+        {
+          "photosPermission": "Tuvalet Bul lets you attach a photo when adding or updating a toilet."
+        }
+      ]
+    ]
+  }
+}
