@@ -31,7 +31,7 @@ export default function TabsLayout() {
           title: 'Map',
           headerTitle: 'Tuvalet Bul • Istanbul',
           tabBarIcon: ({ color, size }) => (
-            <Ionicons name="map" size={size} color={color} />
+            <Ionicons name="map" size={size} color={String(color)} />
           ),
         }}
       />
@@ -41,7 +41,7 @@ export default function TabsLayout() {
           title: 'List',
           headerTitle: 'Nearby Toilets',
           tabBarIcon: ({ color, size }) => (
-            <Ionicons name="list" size={size} color={color} />
+            <Ionicons name="list" size={size} color={String(color)} />
           ),
         }}
       />
@@ -51,7 +51,7 @@ export default function TabsLayout() {
           title: 'Add',
           headerTitle: 'Add a Public Toilet',
           tabBarIcon: ({ color, size }) => (
-            <Ionicons name="add-circle" size={size} color={color} />
+            <Ionicons name="add-circle" size={size} color={String(color)} />
           ),
         }}
       />
@@ -61,7 +61,7 @@ export default function TabsLayout() {
           title: 'Profile',
           headerTitle: 'My Profile',
           tabBarIcon: ({ color, size }) => (
-            <Ionicons name="person" size={size} color={color} />
+            <Ionicons name="person" size={size} color={String(color)} />
           ),
         }}
       />

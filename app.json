@@ -39,7 +39,8 @@
         {
           "photosPermission": "Tuvalet Bul lets you attach a photo when adding or updating a toilet."
         }
-      ]
+      ],
+      "expo-status-bar"
     ]
   }
 }
