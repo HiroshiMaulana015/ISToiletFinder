@@ -5,6 +5,7 @@ import React, {
   useEffect,
   useState,
 } from 'react';
+import * as Location from 'expo-location';
 import {
   addConfirmation,
   getAllConfirmations,
@@ -26,6 +27,7 @@ import {
   ToiletWithTrust,
   User,
 } from '../types';
+import { UserCoordinates } from '../utils/location';
 
 interface AppContextValue {
   toilets: ToiletWithTrust[];
@@ -34,6 +36,9 @@ interface AppContextValue {
   users: User[];
   currentUser: User;
   isLoading: boolean;
+  userLocation: UserCoordinates | null;
+  locationPermissionDenied: boolean;
+  requestUserLocation: () => Promise<UserCoordinates | null>;
   refreshData: () => Promise<void>;
   addToilet: (input: ToiletFormInput) => Promise<string>;
   editToilet: (id: string, input: ToiletFormInput) => Promise<void>;
@@ -54,6 +59,33 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     displayName: 'Istanbul Explorer',
   });
   const [isLoading, setIsLoading] = useState<boolean>(true);
+  const [userLocation, setUserLocation] = useState<UserCoordinates | null>(null);
+  const [locationPermissionDenied, setLocationPermissionDenied] =
+    useState<boolean>(false);
+
+  const requestUserLocation = useCallback(async (): Promise<UserCoordinates | null> => {
+    try {
+      const { status } = await Location.requestForegroundPermissionsAsync();
+      if (status !== 'granted') {
+        setLocationPermissionDenied(true);
+        return null;
+      }
+
+      setLocationPermissionDenied(false);
+      const position = await Location.getCurrentPositionAsync({
+        accuracy: Location.Accuracy.Balanced,
+      });
+
+      const coords: UserCoordinates = {
+        latitude: position.coords.latitude,
+        longitude: position.coords.longitude,
+      };
+      setUserLocation(coords);
+      return coords;
+    } catch {
+      return null;
+    }
+  }, []);
 
   const refreshData = useCallback(async () => {
     const [
@@ -82,14 +114,15 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       try {
         await initDatabase();
         await refreshData();
+        await requestUserLocation();
       } catch (error) {
-        console.error('Failed to initialize SQLite database:', error);
+        console.error('Failed to initialize app data:', error);
       } finally {
         setIsLoading(false);
       }
     }
     setup();
-  }, [refreshData]);
+  }, [refreshData, requestUserLocation]);
 
   const addToilet = useCallback(
     async (input: ToiletFormInput): Promise<string> => {
@@ -141,6 +174,9 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         users,
         currentUser,
         isLoading,
+        userLocation,
+        locationPermissionDenied,
+        requestUserLocation,
         refreshData,
         addToilet,
         editToilet,

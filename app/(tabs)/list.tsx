@@ -1,117 +1,165 @@
-import React from 'react';
+import React, { useMemo, useState } from 'react';
 import {
   View,
   Text,
   StyleSheet,
-  TouchableOpacity,
   FlatList,
   ActivityIndicator,
+  TouchableOpacity,
 } from 'react-native';
 import { useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
-import { COLORS, FONT_SIZES, ICONS, RADIUS, SPACING } from '../../constants/theme';
+import {
+  COLORS,
+  FONT_SIZES,
+  ICONS,
+  ISTANBUL_INITIAL_REGION,
+  RADIUS,
+  SPACING,
+} from '../../constants/theme';
 import { useAppContext } from '../../context/AppContext';
+import { FilterBar, ToiletFilters } from '../../components/FilterBar';
+import { ToiletCard } from '../../components/ToiletCard';
+import { calculateDistanceKm } from '../../utils/location';
+import { isToiletOpenNow } from '../../utils/openingHours';
 import { ToiletWithTrust } from '../../types';
+
+interface ToiletWithDistance {
+  toilet: ToiletWithTrust;
+  distanceKm: number;
+}
+
+const INITIAL_FILTERS: ToiletFilters = {
+  freeOnly: false,
+  accessibleOnly: false,
+  openNowOnly: false,
+};
 
 export default function ListScreen() {
   const router = useRouter();
-  const { toilets, isLoading } = useAppContext();
+  const {
+    toilets,
+    isLoading,
+    userLocation,
+    locationPermissionDenied,
+    requestUserLocation,
+  } = useAppContext();
+
+  const [filters, setFilters] = useState<ToiletFilters>(INITIAL_FILTERS);
+
+  const referenceCoords = userLocation ?? {
+    latitude: ISTANBUL_INITIAL_REGION.latitude,
+    longitude: ISTANBUL_INITIAL_REGION.longitude,
+  };
+
+  const handleToggleFilter = (key: keyof ToiletFilters) => {
+    setFilters((prev) => ({
+      ...prev,
+      [key]: !prev[key],
+    }));
+  };
+
+  const handleResetFilters = () => {
+    setFilters(INITIAL_FILTERS);
+  };
+
+  const filteredAndSortedToilets = useMemo<ToiletWithDistance[]>(() => {
+    return toilets
+      .filter((toilet) => {
+        if (filters.freeOnly && !toilet.isFree) {
+          return false;
+        }
+        if (filters.accessibleOnly && !toilet.types.accessible) {
+          return false;
+        }
+        if (filters.openNowOnly && !isToiletOpenNow(toilet.openingHours)) {
+          return false;
+        }
+        return true;
+      })
+      .map((toilet) => ({
+        toilet,
+        distanceKm: calculateDistanceKm(
+          referenceCoords.latitude,
+          referenceCoords.longitude,
+          toilet.latitude,
+          toilet.longitude
+        ),
+      }))
+      .sort((a, b) => a.distanceKm - b.distanceKm);
+  }, [toilets, filters, referenceCoords.latitude, referenceCoords.longitude]);
 
   if (isLoading) {
     return (
       <View style={styles.centered}>
         <ActivityIndicator size="large" color={COLORS.primary} />
-        <Text style={styles.loadingText}>Loading SQLite seed data...</Text>
+        <Text style={styles.loadingText}>Loading nearby toilets...</Text>
       </View>
     );
   }
 
-  const renderItem = ({ item }: { item: ToiletWithTrust }) => {
-    const isVerified = item.trust.isVerified;
-
-    return (
-      <TouchableOpacity
-        style={styles.card}
-        onPress={() => router.push(`/toilet/${item.id}`)}
-        activeOpacity={0.8}
-      >
-        <View style={styles.cardHeader}>
-          <Text style={styles.name} numberOfLines={1}>
-            {item.name}
-          </Text>
-          <View
-            style={[
-              styles.badge,
-              {
-                backgroundColor: isVerified
-                  ? COLORS.verifiedBg
-                  : COLORS.unverifiedBg,
-              },
-            ]}
-          >
-            <Ionicons
-              name={isVerified ? ICONS.confirm.filled : ICONS.info.outline}
-              size={14}
-              color={isVerified ? COLORS.verified : COLORS.unverified}
-            />
-            <Text
-              style={[
-                styles.badgeText,
-                { color: isVerified ? COLORS.verified : COLORS.unverified },
-              ]}
-            >
-              {item.trust.badgeLabel}
-            </Text>
-          </View>
-        </View>
-
-        {item.address ? (
-          <Text style={styles.address} numberOfLines={1}>
-            {item.address}
-          </Text>
-        ) : null}
-
-        <View style={styles.metaRow}>
-          <View style={styles.metaItem}>
-            <Ionicons name={ICONS.star.filled} size={15} color={COLORS.star} />
-            <Text style={styles.metaText}>
-              {item.trust.averageRating.toFixed(1)} ({item.trust.ratingCount} ratings)
-            </Text>
-          </View>
-
-          <View style={styles.metaItem}>
-            <Ionicons
-              name={ICONS.confirm.outline}
-              size={15}
-              color={COLORS.textSecondary}
-            />
-            <Text style={styles.metaText}>
-              {item.trust.confirmationCount} confirmations
-            </Text>
-          </View>
-
-          <Text style={styles.priceTag}>
-            {item.isFree ? 'Free' : `${item.price} TRY`}
-          </Text>
-        </View>
-      </TouchableOpacity>
-    );
-  };
-
   return (
     <View style={styles.container}>
-      <View style={styles.banner}>
-        <Text style={styles.bannerText}>
-          SQLite Seed Preview: {toilets.length} Istanbul toilets loaded (tap any toilet to view its seeded fields)
+      <FilterBar filters={filters} onToggleFilter={handleToggleFilter} />
+
+      {locationPermissionDenied ? (
+        <TouchableOpacity
+          style={styles.permissionBanner}
+          onPress={requestUserLocation}
+          activeOpacity={0.85}
+        >
+          <Ionicons
+            name={ICONS.warning.outline}
+            size={18}
+            color={COLORS.danger}
+          />
+          <Text style={styles.permissionText}>
+            Location permission denied. Distances shown from central Istanbul — tap to retry GPS.
+          </Text>
+        </TouchableOpacity>
+      ) : null}
+
+      <View style={styles.summaryBar}>
+        <Text style={styles.summaryText}>
+          Showing {filteredAndSortedToilets.length} of {toilets.length} toilets • Sorted by distance
         </Text>
       </View>
 
-      <FlatList
-        data={toilets}
-        keyExtractor={(item) => item.id}
-        renderItem={renderItem}
-        contentContainerStyle={styles.listContent}
-      />
+      {filteredAndSortedToilets.length === 0 ? (
+        <View style={styles.emptyContainer}>
+          <View style={styles.emptyCard}>
+            <Ionicons
+              name={ICONS.info.outline}
+              size={44}
+              color={COLORS.inactive}
+            />
+            <Text style={styles.emptyTitle}>No Matching Toilets</Text>
+            <Text style={styles.emptySubtitle}>
+              No public toilets match your active filters. Try turning off one of the filters or reset all filters below.
+            </Text>
+            <TouchableOpacity
+              style={styles.resetButton}
+              onPress={handleResetFilters}
+              activeOpacity={0.85}
+            >
+              <Text style={styles.resetButtonText}>Reset Filters</Text>
+            </TouchableOpacity>
+          </View>
+        </View>
+      ) : (
+        <FlatList
+          data={filteredAndSortedToilets}
+          keyExtractor={(item) => item.toilet.id}
+          renderItem={({ item }) => (
+            <ToiletCard
+              toilet={item.toilet}
+              distanceKm={item.distanceKm}
+              onPress={() => router.push(`/toilet/${item.toilet.id}`)}
+            />
+          )}
+          contentContainerStyle={styles.listContent}
+        />
+      )}
     </View>
   );
 }
@@ -133,78 +181,80 @@ const styles = StyleSheet.create({
     fontSize: FONT_SIZES.md,
     color: COLORS.textSecondary,
   },
-  banner: {
-    backgroundColor: COLORS.primaryLight,
-    paddingVertical: SPACING.sm,
+  permissionBanner: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: SPACING.sm,
+    backgroundColor: COLORS.dangerBg,
     paddingHorizontal: SPACING.md,
+    paddingVertical: SPACING.sm,
+    borderBottomWidth: 1,
+    borderBottomColor: COLORS.danger,
+  },
+  permissionText: {
+    flex: 1,
+    fontSize: FONT_SIZES.xs,
+    fontWeight: '600',
+    color: COLORS.danger,
+  },
+  summaryBar: {
+    paddingHorizontal: SPACING.md,
+    paddingVertical: SPACING.xs,
+    backgroundColor: COLORS.primaryLight,
     borderBottomWidth: 1,
     borderBottomColor: COLORS.border,
   },
-  bannerText: {
+  summaryText: {
     fontSize: FONT_SIZES.xs,
-    color: COLORS.primary,
     fontWeight: '600',
-    textAlign: 'center',
+    color: COLORS.primary,
   },
   listContent: {
     padding: SPACING.md,
     gap: SPACING.sm,
   },
-  card: {
+  emptyContainer: {
+    flex: 1,
+    justifyContent: 'center',
+    alignItems: 'center',
+    padding: SPACING.lg,
+  },
+  emptyCard: {
     backgroundColor: COLORS.surface,
-    borderRadius: RADIUS.md,
-    padding: SPACING.md,
+    borderRadius: RADIUS.lg,
+    padding: SPACING.lg,
+    alignItems: 'center',
     borderWidth: 1,
     borderColor: COLORS.border,
+    width: '100%',
   },
-  cardHeader: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    gap: SPACING.sm,
-    marginBottom: SPACING.xs,
-  },
-  name: {
-    flex: 1,
-    fontSize: FONT_SIZES.md,
+  emptyTitle: {
+    fontSize: FONT_SIZES.lg,
     fontWeight: '700',
     color: COLORS.text,
+    marginTop: SPACING.sm,
+    marginBottom: SPACING.xs,
   },
-  badge: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 4,
-    paddingHorizontal: SPACING.sm,
-    paddingVertical: 3,
-    borderRadius: RADIUS.full,
-  },
-  badgeText: {
-    fontSize: FONT_SIZES.xs,
-    fontWeight: '700',
-  },
-  address: {
+  emptySubtitle: {
     fontSize: FONT_SIZES.sm,
     color: COLORS.textSecondary,
-    marginBottom: SPACING.sm,
+    textAlign: 'center',
+    lineHeight: 20,
+    marginBottom: SPACING.lg,
   },
-  metaRow: {
-    flexDirection: 'row',
+  resetButton: {
+    backgroundColor: COLORS.primary,
+    paddingVertical: SPACING.sm,
+    paddingHorizontal: SPACING.lg,
+    borderRadius: RADIUS.md,
+    minHeight: 46,
+    justifyContent: 'center',
     alignItems: 'center',
-    justifyContent: 'space-between',
+    width: '100%',
   },
-  metaItem: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 4,
-  },
-  metaText: {
-    fontSize: FONT_SIZES.xs,
-    color: COLORS.textSecondary,
-    fontWeight: '500',
-  },
-  priceTag: {
-    fontSize: FONT_SIZES.sm,
-    fontWeight: '700',
-    color: COLORS.primary,
+  resetButtonText: {
+    color: COLORS.onPrimary,
+    fontSize: FONT_SIZES.md,
+    fontWeight: '600',
   },
 });
