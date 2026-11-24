@@ -9,7 +9,7 @@
     "newArchEnabled": true,
     "splash": {
       "resizeMode": "contain",
-      "backgroundColor": "#0284C7"
+      "backgroundColor": "#305CDE"
     },
     "ios": {
       "supportsTablet": false,

@@ -70,7 +70,7 @@ const styles = StyleSheet.create({
     width: '100%',
   },
   buttonText: {
-    color: COLORS.surface,
+    color: COLORS.onPrimary,
     fontSize: FONT_SIZES.md,
     fontWeight: '600',
   },

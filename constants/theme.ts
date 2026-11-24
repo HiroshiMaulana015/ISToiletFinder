@@ -10,9 +10,10 @@ export interface ToggleIconPair {
 
 // Shared color palette, icon pairs, spacing, typography, and default map coordinates.
 export const COLORS = {
-  primary: '#0000FF',       // Primary blue for selected/focused icons, active tab, and main buttons
-  primaryDark: '#0000CC',   // Darker blue for pressed states
-  primaryLight: '#E6E6FF',  // Soft blue background for active chips and highlights
+  primary: '#305CDE',       // Primary royal blue for selected/focused icons, active tab, headers, and main buttons
+  primaryDark: '#2447B2',   // Darker shade of #305CDE for pressed states
+  primaryLight: '#EBF0FC',  // Soft blue background tint for active chips and highlights
+  onPrimary: '#FFFFFF',     // White text/icons on top of a #305CDE primary background
   inactive: '#64748B',      // Neutral gray for unselected/inactive icons and tab labels
   verified: '#16A34A',      // Green for Verified toilets (>= 3 confirmations & >= 2 ratings)
   verifiedBg: '#DCFCE7',
