@@ -336,10 +336,9 @@ export default function AddToiletScreen() {
                 >
                   <Ionicons
                     name={ICONS.back.outline}
-                    size={22}
+                    size={24}
                     color={COLORS.onPrimary}
                   />
-                  <Text style={styles.headerBackText}>Cancel</Text>
                 </TouchableOpacity>
               )
             : undefined,
@@ -845,14 +844,8 @@ const styles = StyleSheet.create({
   headerBackButton: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 4,
     paddingHorizontal: SPACING.md,
     paddingVertical: SPACING.xs,
-  },
-  headerBackText: {
-    color: COLORS.onPrimary,
-    fontSize: FONT_SIZES.sm,
-    fontWeight: '600',
   },
   editBanner: {
     flexDirection: 'row',
