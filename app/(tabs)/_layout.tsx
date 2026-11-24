@@ -1,7 +1,7 @@
 import React from 'react';
 import { Tabs } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
-import { COLORS, FONT_SIZES } from '../../constants/theme';
+import { COLORS, FONT_SIZES, ICONS } from '../../constants/theme';
 
 export default function TabsLayout() {
   return (
@@ -11,7 +11,7 @@ export default function TabsLayout() {
         headerTintColor: COLORS.surface,
         headerTitleStyle: { fontWeight: '700', fontSize: FONT_SIZES.lg },
         tabBarActiveTintColor: COLORS.primary,
-        tabBarInactiveTintColor: COLORS.textSecondary,
+        tabBarInactiveTintColor: COLORS.inactive,
         tabBarStyle: {
           backgroundColor: COLORS.surface,
           borderTopColor: COLORS.border,
@@ -30,8 +30,12 @@ export default function TabsLayout() {
         options={{
           title: 'Map',
           headerTitle: 'Tuvalet Bul • Istanbul',
-          tabBarIcon: ({ color, size }) => (
-            <Ionicons name="map" size={size} color={String(color)} />
+          tabBarIcon: ({ focused, size }) => (
+            <Ionicons
+              name={focused ? ICONS.map.filled : ICONS.map.outline}
+              size={size}
+              color={focused ? COLORS.primary : COLORS.inactive}
+            />
           ),
         }}
       />
@@ -40,8 +44,12 @@ export default function TabsLayout() {
         options={{
           title: 'List',
           headerTitle: 'Nearby Toilets',
-          tabBarIcon: ({ color, size }) => (
-            <Ionicons name="list" size={size} color={String(color)} />
+          tabBarIcon: ({ focused, size }) => (
+            <Ionicons
+              name={focused ? ICONS.list.filled : ICONS.list.outline}
+              size={size}
+              color={focused ? COLORS.primary : COLORS.inactive}
+            />
           ),
         }}
       />
@@ -50,8 +58,12 @@ export default function TabsLayout() {
         options={{
           title: 'Add',
           headerTitle: 'Add a Public Toilet',
-          tabBarIcon: ({ color, size }) => (
-            <Ionicons name="add-circle" size={size} color={String(color)} />
+          tabBarIcon: ({ focused, size }) => (
+            <Ionicons
+              name={focused ? ICONS.add.filled : ICONS.add.outline}
+              size={size}
+              color={focused ? COLORS.primary : COLORS.inactive}
+            />
           ),
         }}
       />
@@ -60,8 +72,12 @@ export default function TabsLayout() {
         options={{
           title: 'Profile',
           headerTitle: 'My Profile',
-          tabBarIcon: ({ color, size }) => (
-            <Ionicons name="person" size={size} color={String(color)} />
+          tabBarIcon: ({ focused, size }) => (
+            <Ionicons
+              name={focused ? ICONS.profile.filled : ICONS.profile.outline}
+              size={size}
+              color={focused ? COLORS.primary : COLORS.inactive}
+            />
           ),
         }}
       />

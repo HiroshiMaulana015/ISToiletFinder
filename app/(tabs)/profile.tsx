@@ -1,13 +1,13 @@
 import React from 'react';
 import { View, Text, StyleSheet } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import { COLORS, FONT_SIZES, RADIUS, SPACING } from '../../constants/theme';
+import { COLORS, FONT_SIZES, ICONS, RADIUS, SPACING } from '../../constants/theme';
 
 export default function ProfileScreen() {
   return (
     <View style={styles.container}>
       <View style={styles.card}>
-        <Ionicons name="person-circle-outline" size={56} color={COLORS.primary} />
+        <Ionicons name={ICONS.profile.outline} size={56} color={COLORS.primary} />
         <Text style={styles.title}>User Profile</Text>
         <Text style={styles.subtitle}>
           Phase 1 placeholder: Your local display name and contribution counts (toilets added, ratings, and confirmations) will be added in Phase 6.

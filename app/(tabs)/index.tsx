@@ -2,7 +2,7 @@ import React from 'react';
 import { View, Text, StyleSheet, TouchableOpacity } from 'react-native';
 import { useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
-import { COLORS, FONT_SIZES, RADIUS, SPACING } from '../../constants/theme';
+import { COLORS, FONT_SIZES, ICONS, RADIUS, SPACING } from '../../constants/theme';
 
 export default function MapScreen() {
   const router = useRouter();
@@ -10,7 +10,7 @@ export default function MapScreen() {
   return (
     <View style={styles.container}>
       <View style={styles.card}>
-        <Ionicons name="map-outline" size={48} color={COLORS.primary} />
+        <Ionicons name={ICONS.map.outline} size={48} color={COLORS.primary} />
         <Text style={styles.title}>Istanbul Toilet Map</Text>
         <Text style={styles.subtitle}>
           Phase 1 placeholder: The interactive Istanbul map with Verified (green) and Unverified (amber) markers will be added in Phase 3.

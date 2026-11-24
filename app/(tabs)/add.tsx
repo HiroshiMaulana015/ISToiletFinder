@@ -1,13 +1,13 @@
 import React from 'react';
 import { View, Text, StyleSheet } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import { COLORS, FONT_SIZES, RADIUS, SPACING } from '../../constants/theme';
+import { COLORS, FONT_SIZES, ICONS, RADIUS, SPACING } from '../../constants/theme';
 
 export default function AddToiletScreen() {
   return (
     <View style={styles.container}>
       <View style={styles.card}>
-        <Ionicons name="add-circle-outline" size={48} color={COLORS.primary} />
+        <Ionicons name={ICONS.add.outline} size={48} color={COLORS.primary} />
         <Text style={styles.title}>Add / Edit Toilet</Text>
         <Text style={styles.subtitle}>
           Phase 1 placeholder: The form with price, payment methods, opening hours, toilet types, photo picker, and map location picker will be built in Phase 5.

@@ -1,9 +1,19 @@
-// Shared color palette, spacing, typography, and default map coordinates for Tuvalet Bul.
+import { ComponentProps } from 'react';
+import { Ionicons } from '@expo/vector-icons';
 
+export type IoniconName = ComponentProps<typeof Ionicons>['name'];
+
+export interface ToggleIconPair {
+  outline: IoniconName;
+  filled: IoniconName;
+}
+
+// Shared color palette, icon pairs, spacing, typography, and default map coordinates.
 export const COLORS = {
-  primary: '#0284C7',       // Bosphorus blue (main buttons, active tab, links)
-  primaryDark: '#0369A1',   // Darker shade for pressed states
-  primaryLight: '#E0F2FE',  // Soft blue background for badges and highlights
+  primary: '#0000FF',       // Primary blue for selected/focused icons, active tab, and main buttons
+  primaryDark: '#0000CC',   // Darker blue for pressed states
+  primaryLight: '#E6E6FF',  // Soft blue background for active chips and highlights
+  inactive: '#64748B',      // Neutral gray for unselected/inactive icons and tab labels
   verified: '#16A34A',      // Green for Verified toilets (>= 3 confirmations & >= 2 ratings)
   verifiedBg: '#DCFCE7',
   unverified: '#D97706',    // Amber/orange for Unverified toilets
@@ -18,6 +28,63 @@ export const COLORS = {
   border: '#E2E8F0',        // Subtle card and input border
   star: '#F59E0B',          // Gold star color for ratings
 };
+
+// Centralized outline (unselected) and filled (selected/focused) Ionicons names.
+export const ICONS: Record<string, ToggleIconPair> = {
+  map: {
+    outline: 'map-outline',
+    filled: 'map',
+  },
+  list: {
+    outline: 'list-outline',
+    filled: 'list',
+  },
+  add: {
+    outline: 'add-circle-outline',
+    filled: 'add-circle',
+  },
+  profile: {
+    outline: 'person-outline',
+    filled: 'person',
+  },
+  info: {
+    outline: 'information-circle-outline',
+    filled: 'information-circle',
+  },
+  star: {
+    outline: 'star-outline',
+    filled: 'star',
+  },
+  confirm: {
+    outline: 'checkmark-circle-outline',
+    filled: 'checkmark-circle',
+  },
+  checkbox: {
+    outline: 'square-outline',
+    filled: 'checkbox',
+  },
+  free: {
+    outline: 'pricetag-outline',
+    filled: 'pricetag',
+  },
+  accessible: {
+    outline: 'accessibility-outline',
+    filled: 'accessibility',
+  },
+  openNow: {
+    outline: 'time-outline',
+    filled: 'time',
+  },
+  location: {
+    outline: 'navigate-outline',
+    filled: 'navigate',
+  },
+};
+
+// Helper to pick the filled icon when selected/focused and outline when not.
+export function getIconName(pair: ToggleIconPair, isSelected: boolean): IoniconName {
+  return isSelected ? pair.filled : pair.outline;
+}
 
 export const SPACING = {
   xs: 4,
