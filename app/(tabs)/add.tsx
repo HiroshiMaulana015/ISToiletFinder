@@ -1,16 +1,33 @@
 import React from 'react';
 import { View, Text, StyleSheet } from 'react-native';
+import { useLocalSearchParams } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { COLORS, FONT_SIZES, ICONS, RADIUS, SPACING } from '../../constants/theme';
+import { useAppContext } from '../../context/AppContext';
 
 export default function AddToiletScreen() {
+  const { editId } = useLocalSearchParams<{ editId?: string }>();
+  const { toilets } = useAppContext();
+
+  const editingToilet = editId
+    ? toilets.find((t) => t.id === editId)
+    : undefined;
+
   return (
     <View style={styles.container}>
       <View style={styles.card}>
-        <Ionicons name={ICONS.add.outline} size={48} color={COLORS.primary} />
-        <Text style={styles.title}>Add / Edit Toilet</Text>
+        <Ionicons
+          name={editingToilet ? ICONS.edit.outline : ICONS.add.outline}
+          size={48}
+          color={COLORS.primary}
+        />
+        <Text style={styles.title}>
+          {editingToilet
+            ? `Suggest Update: ${editingToilet.name}`
+            : 'Add a Public Toilet'}
+        </Text>
         <Text style={styles.subtitle}>
-          Phase 1 placeholder: The form with price, payment methods, opening hours, toilet types, photo picker, and map location picker will be built in Phase 5.
+          Phase 5 will replace this placeholder with the full validated form (price, payment methods, opening hours, toilet types, photo picker, and map location picker).
         </Text>
       </View>
     </View>
@@ -40,6 +57,7 @@ const styles = StyleSheet.create({
     color: COLORS.text,
     marginTop: SPACING.md,
     marginBottom: SPACING.sm,
+    textAlign: 'center',
   },
   subtitle: {
     fontSize: FONT_SIZES.md,
