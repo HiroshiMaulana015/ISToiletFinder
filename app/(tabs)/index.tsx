@@ -34,10 +34,18 @@ export default function MapScreen() {
 
         <TouchableOpacity
           style={styles.button}
+          onPress={() => router.push('/(tabs)/list')}
+          activeOpacity={0.8}
+        >
+          <Text style={styles.buttonText}>Browse All 10 Seeded Toilets</Text>
+        </TouchableOpacity>
+
+        <TouchableOpacity
+          style={styles.secondaryButton}
           onPress={() => router.push('/toilet/toilet-1')}
           activeOpacity={0.8}
         >
-          <Text style={styles.buttonText}>Preview Seeded Toilet (Taksim)</Text>
+          <Text style={styles.secondaryButtonText}>Preview Taksim Toilet Details</Text>
         </TouchableOpacity>
       </View>
     </View>
@@ -102,9 +110,25 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     alignItems: 'center',
     width: '100%',
+    marginBottom: SPACING.sm,
   },
   buttonText: {
     color: COLORS.onPrimary,
+    fontSize: FONT_SIZES.md,
+    fontWeight: '600',
+  },
+  secondaryButton: {
+    backgroundColor: COLORS.primaryLight,
+    paddingVertical: SPACING.md,
+    paddingHorizontal: SPACING.lg,
+    borderRadius: RADIUS.md,
+    minHeight: 48,
+    justifyContent: 'center',
+    alignItems: 'center',
+    width: '100%',
+  },
+  secondaryButtonText: {
+    color: COLORS.primary,
     fontSize: FONT_SIZES.md,
     fontWeight: '600',
   },
