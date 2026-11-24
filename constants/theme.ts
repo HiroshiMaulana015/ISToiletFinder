@@ -104,6 +104,10 @@ export const ICONS: Record<string, ToggleIconPair> = {
     outline: 'image-outline',
     filled: 'image',
   },
+  back: {
+    outline: 'arrow-back-outline',
+    filled: 'arrow-back',
+  },
 };
 
 // Helper to pick the filled icon when selected/focused and outline when not.
