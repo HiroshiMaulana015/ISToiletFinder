@@ -1,11 +1,16 @@
 import React from 'react';
-import { View, Text, StyleSheet, TouchableOpacity } from 'react-native';
+import { View, Text, StyleSheet, TouchableOpacity, ActivityIndicator } from 'react-native';
 import { useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import { COLORS, FONT_SIZES, ICONS, RADIUS, SPACING } from '../../constants/theme';
+import { useAppContext } from '../../context/AppContext';
 
 export default function MapScreen() {
   const router = useRouter();
+  const { toilets, isLoading } = useAppContext();
+
+  const verifiedCount = toilets.filter((t) => t.trust.isVerified).length;
+  const unverifiedCount = toilets.length - verifiedCount;
 
   return (
     <View style={styles.container}>
@@ -13,15 +18,26 @@ export default function MapScreen() {
         <Ionicons name={ICONS.map.outline} size={48} color={COLORS.primary} />
         <Text style={styles.title}>Istanbul Toilet Map</Text>
         <Text style={styles.subtitle}>
-          Phase 1 placeholder: The interactive Istanbul map with Verified (green) and Unverified (amber) markers will be added in Phase 3.
+          Interactive Istanbul map with Verified and Unverified markers will be rendered here in Phase 3.
         </Text>
+
+        {isLoading ? (
+          <ActivityIndicator size="small" color={COLORS.primary} style={styles.statusBox} />
+        ) : (
+          <View style={styles.statusBox}>
+            <Text style={styles.statusTitle}>SQLite Database Connected</Text>
+            <Text style={styles.statusText}>
+              {toilets.length} seeded toilets ({verifiedCount} Verified, {unverifiedCount} Unverified)
+            </Text>
+          </View>
+        )}
 
         <TouchableOpacity
           style={styles.button}
-          onPress={() => router.push('/toilet/1')}
+          onPress={() => router.push('/toilet/toilet-1')}
           activeOpacity={0.8}
         >
-          <Text style={styles.buttonText}>Preview Detail Screen (Toilet #1)</Text>
+          <Text style={styles.buttonText}>Preview Seeded Toilet (Taksim)</Text>
         </TouchableOpacity>
       </View>
     </View>
@@ -57,7 +73,25 @@ const styles = StyleSheet.create({
     color: COLORS.textSecondary,
     textAlign: 'center',
     lineHeight: 22,
+    marginBottom: SPACING.md,
+  },
+  statusBox: {
+    backgroundColor: COLORS.primaryLight,
+    borderRadius: RADIUS.md,
+    padding: SPACING.md,
+    width: '100%',
+    alignItems: 'center',
     marginBottom: SPACING.lg,
+  },
+  statusTitle: {
+    fontSize: FONT_SIZES.sm,
+    fontWeight: '700',
+    color: COLORS.primary,
+    marginBottom: SPACING.xs,
+  },
+  statusText: {
+    fontSize: FONT_SIZES.sm,
+    color: COLORS.text,
   },
   button: {
     backgroundColor: COLORS.primary,

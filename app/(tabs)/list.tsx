@@ -18,7 +18,7 @@ export default function ListScreen() {
 
         <TouchableOpacity
           style={styles.button}
-          onPress={() => router.push('/toilet/1')}
+          onPress={() => router.push('/toilet/toilet-1')}
           activeOpacity={0.8}
         >
           <Text style={styles.buttonText}>Open Sample Toilet Details</Text>

@@ -2,10 +2,11 @@ import React from 'react';
 import { Stack } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { COLORS } from '../constants/theme';
+import { AppProvider } from '../context/AppContext';
 
 export default function RootLayout() {
   return (
-    <>
+    <AppProvider>
       <StatusBar style="light" />
       <Stack
         screenOptions={{
@@ -24,6 +25,6 @@ export default function RootLayout() {
           options={{ title: 'Toilet Details', headerBackTitle: 'Back' }}
         />
       </Stack>
-    </>
+    </AppProvider>
   );
 }
