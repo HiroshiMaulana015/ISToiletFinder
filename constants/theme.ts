@@ -80,6 +80,30 @@ export const ICONS: Record<string, ToggleIconPair> = {
     outline: 'navigate-outline',
     filled: 'navigate',
   },
+  pin: {
+    outline: 'location-outline',
+    filled: 'location',
+  },
+  close: {
+    outline: 'close-circle-outline',
+    filled: 'close-circle',
+  },
+  warning: {
+    outline: 'alert-circle-outline',
+    filled: 'alert-circle',
+  },
+  edit: {
+    outline: 'create-outline',
+    filled: 'create',
+  },
+  camera: {
+    outline: 'camera-outline',
+    filled: 'camera',
+  },
+  image: {
+    outline: 'image-outline',
+    filled: 'image',
+  },
 };
 
 // Helper to pick the filled icon when selected/focused and outline when not.
