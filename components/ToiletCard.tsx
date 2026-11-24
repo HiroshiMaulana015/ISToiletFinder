@@ -17,6 +17,12 @@ export function ToiletCard({ toilet, distanceKm, onPress }: ToiletCardProps) {
   const isOpen = isToiletOpenNow(toilet.openingHours);
   const hoursLabel = formatOpeningHours(toilet.openingHours);
 
+  const enabledTypeLabels: string[] = [];
+  if (toilet.types.sit) enabledTypeLabels.push('Sit');
+  if (toilet.types.squat) enabledTypeLabels.push('Squat');
+  if (toilet.types.urinal) enabledTypeLabels.push('Urinal');
+  if (toilet.types.accessible) enabledTypeLabels.push('Accessible');
+
   return (
     <TouchableOpacity
       style={styles.card}
@@ -78,14 +84,20 @@ export function ToiletCard({ toilet, distanceKm, onPress }: ToiletCardProps) {
           </Text>
         </View>
 
-        {toilet.types.accessible ? (
-          <View style={styles.accessibleTag}>
+        {enabledTypeLabels.length > 0 ? (
+          <View style={styles.typesTag}>
             <Ionicons
-              name={ICONS.accessible.filled}
+              name={
+                toilet.types.accessible
+                  ? ICONS.accessible.filled
+                  : ICONS.checkbox.filled
+              }
               size={13}
               color={COLORS.primary}
             />
-            <Text style={styles.accessibleText}>Accessible</Text>
+            <Text style={styles.typesText}>
+              {enabledTypeLabels.join(' • ')}
+            </Text>
           </View>
         ) : null}
       </View>
@@ -197,16 +209,16 @@ const styles = StyleSheet.create({
     fontSize: FONT_SIZES.xs,
     fontWeight: '600',
   },
-  accessibleTag: {
+  typesTag: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 3,
+    gap: 4,
     backgroundColor: COLORS.primaryLight,
     paddingHorizontal: SPACING.sm,
     paddingVertical: 3,
     borderRadius: RADIUS.sm,
   },
-  accessibleText: {
+  typesText: {
     fontSize: FONT_SIZES.xs,
     fontWeight: '600',
     color: COLORS.primary,

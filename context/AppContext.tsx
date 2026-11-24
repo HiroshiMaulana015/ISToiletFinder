@@ -3,6 +3,7 @@ import React, {
   useCallback,
   useContext,
   useEffect,
+  useRef,
   useState,
 } from 'react';
 import * as Location from 'expo-location';
@@ -38,6 +39,10 @@ interface AppContextValue {
   isLoading: boolean;
   userLocation: UserCoordinates | null;
   locationPermissionDenied: boolean;
+  selectedToiletId: string | null;
+  setSelectedToiletId: (id: string | null) => void;
+  toastMessage: string | null;
+  showToast: (message: string) => void;
   requestUserLocation: () => Promise<UserCoordinates | null>;
   refreshData: () => Promise<void>;
   addToilet: (input: ToiletFormInput) => Promise<string>;
@@ -62,6 +67,28 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   const [userLocation, setUserLocation] = useState<UserCoordinates | null>(null);
   const [locationPermissionDenied, setLocationPermissionDenied] =
     useState<boolean>(false);
+  const [selectedToiletId, setSelectedToiletId] = useState<string | null>(null);
+  const [toastMessage, setToastMessage] = useState<string | null>(null);
+  const toastTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  const showToast = useCallback((message: string) => {
+    if (toastTimerRef.current) {
+      clearTimeout(toastTimerRef.current);
+    }
+    setToastMessage(message);
+    toastTimerRef.current = setTimeout(() => {
+      setToastMessage(null);
+      toastTimerRef.current = null;
+    }, 3000);
+  }, []);
+
+  useEffect(() => {
+    return () => {
+      if (toastTimerRef.current) {
+        clearTimeout(toastTimerRef.current);
+      }
+    };
+  }, []);
 
   const requestUserLocation = useCallback(async (): Promise<UserCoordinates | null> => {
     try {
@@ -176,6 +203,10 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         isLoading,
         userLocation,
         locationPermissionDenied,
+        selectedToiletId,
+        setSelectedToiletId,
+        toastMessage,
+        showToast,
         requestUserLocation,
         refreshData,
         addToilet,

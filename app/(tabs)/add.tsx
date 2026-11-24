@@ -59,6 +59,8 @@ export default function AddToiletScreen() {
     requestUserLocation,
     addToilet,
     editToilet,
+    setSelectedToiletId,
+    showToast,
   } = useAppContext();
 
   const miniMapRef = useRef<MapView | null>(null);
@@ -89,6 +91,7 @@ export default function AddToiletScreen() {
   const [usedGpsLocation, setUsedGpsLocation] = useState<boolean>(false);
   const [photoUri, setPhotoUri] = useState<string | undefined>(undefined);
   const [errors, setErrors] = useState<ToiletValidationErrors>({});
+  const [submitError, setSubmitError] = useState<string | null>(null);
 
   // Pre-fill form when editing an existing toilet via "Suggest an update"
   useEffect(() => {
@@ -139,6 +142,7 @@ export default function AddToiletScreen() {
     setUsedGpsLocation(false);
     setPhotoUri(undefined);
     setErrors({});
+    setSubmitError(null);
   };
 
   const handleExitEditMode = () => {
@@ -236,6 +240,7 @@ export default function AddToiletScreen() {
   };
 
   const handleSubmit = async () => {
+    setSubmitError(null);
     const validationErrors = validateToiletForm({
       name,
       address,
@@ -254,10 +259,7 @@ export default function AddToiletScreen() {
 
     setErrors(validationErrors);
     if (hasValidationErrors(validationErrors)) {
-      Alert.alert(
-        'Check Form Inputs',
-        'Please fix the highlighted error messages before saving.'
-      );
+      setSubmitError('Please fix the highlighted fields above before saving.');
       return;
     }
 
@@ -282,17 +284,25 @@ export default function AddToiletScreen() {
       photoUri,
     };
 
-    if (editingToilet) {
-      await editToilet(editingToilet.id, formInput);
-      const updatedId = editingToilet.id;
-      handleExitEditMode();
-      Alert.alert('Toilet Updated', 'Your changes have been saved.');
-      router.push(`/toilet/${updatedId}`);
-    } else {
-      const createdId = await addToilet(formInput);
-      resetForm();
-      Alert.alert('Toilet Added', 'Your new public toilet has been saved.');
-      router.push(`/toilet/${createdId}`);
+    try {
+      if (editingToilet) {
+        const updatedId = editingToilet.id;
+        await editToilet(updatedId, formInput);
+        setSelectedToiletId(updatedId);
+        showToast('Update submitted. Thank you!');
+        handleExitEditMode();
+        router.navigate('/(tabs)');
+      } else {
+        const createdId = await addToilet(formInput);
+        setSelectedToiletId(createdId);
+        showToast('Toilet added. Thank you for contributing!');
+        resetForm();
+        router.navigate('/(tabs)');
+      }
+    } catch {
+      setSubmitError(
+        'Could not save the toilet to the database. Please try again.'
+      );
     }
   };
 
@@ -720,6 +730,17 @@ export default function AddToiletScreen() {
         )}
       </View>
 
+      {submitError ? (
+        <View style={styles.submitErrorBanner}>
+          <Ionicons
+            name={ICONS.warning.outline}
+            size={18}
+            color={COLORS.danger}
+          />
+          <Text style={styles.submitErrorText}>{submitError}</Text>
+        </View>
+      ) : null}
+
       {/* Submit Button */}
       <TouchableOpacity
         style={styles.submitButton}
@@ -940,6 +961,22 @@ const styles = StyleSheet.create({
   removePhotoText: {
     fontSize: FONT_SIZES.xs,
     fontWeight: '700',
+    color: COLORS.danger,
+  },
+  submitErrorBanner: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: SPACING.sm,
+    backgroundColor: COLORS.dangerBg,
+    borderRadius: RADIUS.md,
+    padding: SPACING.md,
+    borderWidth: 1,
+    borderColor: COLORS.danger,
+  },
+  submitErrorText: {
+    flex: 1,
+    fontSize: FONT_SIZES.sm,
+    fontWeight: '600',
     color: COLORS.danger,
   },
   submitButton: {

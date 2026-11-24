@@ -1,4 +1,4 @@
-import React, { useMemo, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   View,
   Text,
@@ -7,7 +7,7 @@ import {
   ActivityIndicator,
   Alert,
 } from 'react-native';
-import MapView, { Marker } from 'react-native-maps';
+import MapView, { MapPressEvent, Marker } from 'react-native-maps';
 import { useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import {
@@ -21,6 +21,7 @@ import {
 } from '../../constants/theme';
 import { useAppContext } from '../../context/AppContext';
 import { ToiletCard } from '../../components/ToiletCard';
+import { Toast } from '../../components/Toast';
 import { calculateDistanceKm } from '../../utils/location';
 
 export default function MapScreen() {
@@ -31,10 +32,12 @@ export default function MapScreen() {
     isLoading,
     userLocation,
     locationPermissionDenied,
+    selectedToiletId,
+    setSelectedToiletId,
+    toastMessage,
     requestUserLocation,
   } = useAppContext();
 
-  const [selectedToiletId, setSelectedToiletId] = useState<string | null>(null);
   const [isCenteredOnUser, setIsCenteredOnUser] = useState<boolean>(false);
 
   const referenceCoords = userLocation ?? {
@@ -47,6 +50,22 @@ export default function MapScreen() {
     [toilets, selectedToiletId]
   );
 
+  // Automatically center the map on the selected toilet (including right after adding or updating)
+  useEffect(() => {
+    if (selectedToilet && mapRef.current) {
+      setIsCenteredOnUser(false);
+      mapRef.current.animateToRegion(
+        {
+          latitude: selectedToilet.latitude,
+          longitude: selectedToilet.longitude,
+          latitudeDelta: 0.015,
+          longitudeDelta: 0.015,
+        },
+        600
+      );
+    }
+  }, [selectedToilet]);
+
   const selectedToiletDistanceKm = useMemo(() => {
     if (!selectedToilet) return 0;
     return calculateDistanceKm(
@@ -56,6 +75,12 @@ export default function MapScreen() {
       selectedToilet.longitude
     );
   }, [selectedToilet, referenceCoords]);
+
+  const handleMapBackgroundPress = (event: MapPressEvent) => {
+    if (event.nativeEvent.action !== 'marker-press') {
+      setSelectedToiletId(null);
+    }
+  };
 
   const handleCenterOnMe = async () => {
     const coords = userLocation ?? (await requestUserLocation());
@@ -81,6 +106,7 @@ export default function MapScreen() {
 
   const handleResetToIstanbul = () => {
     setIsCenteredOnUser(false);
+    setSelectedToiletId(null);
     mapRef.current?.animateToRegion(ISTANBUL_INITIAL_REGION, 600);
   };
 
@@ -101,9 +127,7 @@ export default function MapScreen() {
         initialRegion={ISTANBUL_INITIAL_REGION}
         showsUserLocation={!locationPermissionDenied}
         showsMyLocationButton={false}
-        onRegionChangeComplete={() => {
-          // Keep UI responsive when user pans manually
-        }}
+        onPress={handleMapBackgroundPress}
       >
         {toilets.map((toilet) => (
           <Marker
@@ -124,8 +148,16 @@ export default function MapScreen() {
         ))}
       </MapView>
 
+      {/* Auto-dismissing Toast notification at top of screen */}
+      <Toast message={toastMessage} />
+
       {/* Top overlay: legend and location permission edge-case banner */}
-      <View style={styles.topOverlay}>
+      <View
+        style={[
+          styles.topOverlay,
+          toastMessage ? styles.topOverlayBelowToast : null,
+        ]}
+      >
         <View style={styles.legendCard}>
           <View style={styles.legendItem}>
             <View
@@ -243,6 +275,9 @@ const styles = StyleSheet.create({
     left: SPACING.md,
     right: SPACING.md,
     gap: SPACING.xs,
+  },
+  topOverlayBelowToast: {
+    top: 62,
   },
   legendCard: {
     flexDirection: 'row',
