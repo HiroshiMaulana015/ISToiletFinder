@@ -1,7 +1,13 @@
 import React from 'react';
 import { View, TouchableOpacity, StyleSheet } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import { COLORS, ICONS, SPACING, getIconName } from '../constants/theme';
+import {
+  COLORS,
+  ICONS,
+  IoniconName,
+  SPACING,
+  getIconName,
+} from '../constants/theme';
 
 interface StarRatingProps {
   rating: number;
@@ -21,18 +27,11 @@ export function StarRating({
   return (
     <View style={styles.row}>
       {STAR_VALUES.map((starValue) => {
-        const isSelected = starValue <= Math.round(rating);
-        const iconName = getIconName(ICONS.star, isSelected);
-        // Interactive stars use primary blue (#305CDE) when selected and neutral gray when not.
-        const iconColor = interactive
-          ? isSelected
-            ? COLORS.primary
-            : COLORS.inactive
-          : isSelected
-            ? COLORS.star
-            : COLORS.inactive;
-
         if (interactive && onSelectRating) {
+          const isSelected = starValue <= Math.round(rating);
+          const iconName = getIconName(ICONS.star, isSelected);
+          const iconColor = isSelected ? COLORS.primary : COLORS.inactive;
+
           return (
             <TouchableOpacity
               key={starValue}
@@ -44,6 +43,19 @@ export function StarRating({
             </TouchableOpacity>
           );
         }
+
+        // Read-only 5-star visualization of average rating (supports full, half, and empty stars)
+        const isFullStar = rating >= starValue - 0.25;
+        const isHalfStar = !isFullStar && rating >= starValue - 0.75;
+
+        const iconName: IoniconName = isFullStar
+          ? ICONS.star.filled
+          : isHalfStar
+            ? ICONS.starHalf.filled
+            : ICONS.star.outline;
+
+        const iconColor =
+          isFullStar || isHalfStar ? COLORS.star : COLORS.inactive;
 
         return (
           <Ionicons

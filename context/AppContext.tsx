@@ -3,6 +3,7 @@ import React, {
   useCallback,
   useContext,
   useEffect,
+  useMemo,
   useRef,
   useState,
 } from 'react';
@@ -28,10 +29,19 @@ import {
   ToiletWithTrust,
   User,
 } from '../types';
+import { ToiletFilters } from '../components/FilterBar';
 import { UserCoordinates } from '../utils/location';
+import { isToiletOpenNow } from '../utils/openingHours';
+
+const INITIAL_FILTERS: ToiletFilters = {
+  freeOnly: false,
+  accessibleOnly: false,
+  openNowOnly: false,
+};
 
 interface AppContextValue {
   toilets: ToiletWithTrust[];
+  filteredToilets: ToiletWithTrust[];
   reviews: Review[];
   confirmations: Confirmation[];
   users: User[];
@@ -39,6 +49,9 @@ interface AppContextValue {
   isLoading: boolean;
   userLocation: UserCoordinates | null;
   locationPermissionDenied: boolean;
+  filters: ToiletFilters;
+  toggleFilter: (key: keyof ToiletFilters) => void;
+  resetFilters: () => void;
   selectedToiletId: string | null;
   setSelectedToiletId: (id: string | null) => void;
   toastMessage: string | null;
@@ -67,9 +80,39 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   const [userLocation, setUserLocation] = useState<UserCoordinates | null>(null);
   const [locationPermissionDenied, setLocationPermissionDenied] =
     useState<boolean>(false);
+
+  // Shared filter state across Map and List tabs
+  const [filters, setFilters] = useState<ToiletFilters>(INITIAL_FILTERS);
+
   const [selectedToiletId, setSelectedToiletId] = useState<string | null>(null);
   const [toastMessage, setToastMessage] = useState<string | null>(null);
   const toastTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  const toggleFilter = useCallback((key: keyof ToiletFilters) => {
+    setFilters((prev) => ({
+      ...prev,
+      [key]: !prev[key],
+    }));
+  }, []);
+
+  const resetFilters = useCallback(() => {
+    setFilters(INITIAL_FILTERS);
+  }, []);
+
+  const filteredToilets = useMemo(() => {
+    return toilets.filter((toilet) => {
+      if (filters.freeOnly && !toilet.isFree) {
+        return false;
+      }
+      if (filters.accessibleOnly && !toilet.types.accessible) {
+        return false;
+      }
+      if (filters.openNowOnly && !isToiletOpenNow(toilet.openingHours)) {
+        return false;
+      }
+      return true;
+    });
+  }, [toilets, filters]);
 
   const showToast = useCallback((message: string) => {
     if (toastTimerRef.current) {
@@ -196,6 +239,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     <AppContext.Provider
       value={{
         toilets,
+        filteredToilets,
         reviews,
         confirmations,
         users,
@@ -203,6 +247,9 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         isLoading,
         userLocation,
         locationPermissionDenied,
+        filters,
+        toggleFilter,
+        resetFilters,
         selectedToiletId,
         setSelectedToiletId,
         toastMessage,

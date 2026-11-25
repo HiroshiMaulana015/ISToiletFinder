@@ -6,9 +6,11 @@ import {
   ScrollView,
   TextInput,
   TouchableOpacity,
+  Pressable,
   Image,
   Alert,
   BackHandler,
+  Modal,
 } from 'react-native';
 import MapView, { MapPressEvent, Marker } from 'react-native-maps';
 import * as ImagePicker from 'expo-image-picker';
@@ -18,17 +20,27 @@ import {
   useLocalSearchParams,
   useRouter,
 } from 'expo-router';
-import { Ionicons } from '@expo/vector-icons';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { FontAwesome, Ionicons } from '@expo/vector-icons';
 import {
   COLORS,
   FONT_SIZES,
+  FONT_WEIGHTS,
   ICONS,
   RADIUS,
+  SIZES,
   SPACING,
+  WHEELCHAIR_ICON,
   getIconName,
 } from '../../constants/theme';
 import { useAppContext } from '../../context/AppContext';
-import { PaymentMethod, Toilet, ToiletFormInput, ToiletTypes } from '../../types';
+import { RollingTimePickerModal } from '../../components/RollingTimePickerModal';
+import {
+  PaymentMethod,
+  Toilet,
+  ToiletFormInput,
+  ToiletTypes,
+} from '../../types';
 import {
   ToiletFormDraft,
   ToiletValidationErrors,
@@ -40,19 +52,24 @@ import {
 
 const PAYMENT_OPTIONS: { key: PaymentMethod; label: string }[] = [
   { key: 'istanbulkart', label: 'Istanbulkart' },
-  { key: 'bankcard', label: 'Bank / Credit Card' },
-  { key: 'cash', label: 'Cash (TRY)' },
+  { key: 'bankcard', label: 'Card' },
+  { key: 'cash', label: 'Cash' },
 ];
 
-const TYPE_OPTIONS: { key: keyof ToiletTypes; label: string }[] = [
-  { key: 'sit', label: 'Western (Sit)' },
-  { key: 'squat', label: 'Alaturka (Squat)' },
+const TYPE_OPTIONS: {
+  key: keyof ToiletTypes;
+  label: string;
+  showWheelchair?: boolean;
+}[] = [
+  { key: 'sit', label: 'Sit' },
+  { key: 'squat', label: 'Squat' },
   { key: 'urinal', label: 'Urinal' },
-  { key: 'accessible', label: 'Wheelchair Accessible' },
+  { key: 'accessible', label: 'Accessible', showWheelchair: true },
 ];
 
 export default function AddToiletScreen() {
   const router = useRouter();
+  const insets = useSafeAreaInsets();
   const { editId } = useLocalSearchParams<{ editId?: string }>();
   const {
     toilets,
@@ -65,6 +82,7 @@ export default function AddToiletScreen() {
   } = useAppContext();
 
   const miniMapRef = useRef<MapView | null>(null);
+  const fullMapRef = useRef<MapView | null>(null);
   const scrollViewRef = useRef<React.ComponentRef<typeof ScrollView> | null>(
     null
   );
@@ -74,7 +92,6 @@ export default function AddToiletScreen() {
     [editId, toilets]
   );
 
-  // Baseline snapshot for the current session (clean defaults for Add, or current DB values for Edit)
   const baselineDraft = useMemo(
     () => createFormDraftFromToilet(editingToilet),
     [editingToilet]
@@ -84,6 +101,11 @@ export default function AddToiletScreen() {
     createFormDraftFromToilet(editingToilet)
   );
   const [usedGpsLocation, setUsedGpsLocation] = useState<boolean>(false);
+  const [isMoreDetailsOpen, setIsMoreDetailsOpen] = useState<boolean>(false);
+  const [isFullMapVisible, setIsFullMapVisible] = useState<boolean>(false);
+  const [activeTimePicker, setActiveTimePicker] = useState<
+    'openTime' | 'closeTime' | null
+  >(null);
   const [errors, setErrors] = useState<ToiletValidationErrors>({});
   const [submitError, setSubmitError] = useState<string | null>(null);
 
@@ -92,6 +114,9 @@ export default function AddToiletScreen() {
     const cleanDraft = createFormDraftFromToilet(toiletSource);
     setDraft(cleanDraft);
     setUsedGpsLocation(false);
+    setIsMoreDetailsOpen(false);
+    setIsFullMapVisible(false);
+    setActiveTimePicker(null);
     setErrors({});
     setSubmitError(null);
 
@@ -99,8 +124,8 @@ export default function AddToiletScreen() {
       {
         latitude: cleanDraft.latitude,
         longitude: cleanDraft.longitude,
-        latitudeDelta: 0.02,
-        longitudeDelta: 0.02,
+        latitudeDelta: 0.015,
+        longitudeDelta: 0.015,
       },
       300
     );
@@ -135,7 +160,6 @@ export default function AddToiletScreen() {
   const cancelHandlerRef = useRef(handleCancelPress);
   cancelHandlerRef.current = handleCancelPress;
 
-  // Reload fresh values every time the screen opens, and reset when leaving the screen.
   useFocusEffect(
     useCallback(() => {
       applyFormReset(editingToilet);
@@ -150,9 +174,11 @@ export default function AddToiletScreen() {
 
       return () => {
         backSubscription.remove();
-        // Reset inputs and clear editId when the user leaves the tab in any way
         setDraft(createFormDraftFromToilet(null));
         setUsedGpsLocation(false);
+        setIsMoreDetailsOpen(false);
+        setIsFullMapVisible(false);
+        setActiveTimePicker(null);
         setErrors({});
         setSubmitError(null);
         router.setParams({ editId: undefined });
@@ -186,6 +212,17 @@ export default function AddToiletScreen() {
     }));
   };
 
+  const syncMapsToCoordinates = (latitude: number, longitude: number) => {
+    const region = {
+      latitude,
+      longitude,
+      latitudeDelta: 0.015,
+      longitudeDelta: 0.015,
+    };
+    miniMapRef.current?.animateToRegion(region, 400);
+    fullMapRef.current?.animateToRegion(region, 400);
+  };
+
   const handleMapPress = (event: MapPressEvent) => {
     const { coordinate } = event.nativeEvent;
     setDraft((prev) => ({
@@ -194,6 +231,15 @@ export default function AddToiletScreen() {
       longitude: coordinate.longitude,
     }));
     setUsedGpsLocation(false);
+    miniMapRef.current?.animateToRegion(
+      {
+        latitude: coordinate.latitude,
+        longitude: coordinate.longitude,
+        latitudeDelta: 0.015,
+        longitudeDelta: 0.015,
+      },
+      300
+    );
   };
 
   const handleUseCurrentLocation = async () => {
@@ -201,7 +247,7 @@ export default function AddToiletScreen() {
     if (!coords) {
       Alert.alert(
         'Location Permission Denied',
-        'Could not read your GPS position. You can still tap anywhere on the map below to choose the toilet location.'
+        'Could not read your GPS position. You can still tap anywhere on the map to choose the toilet location.'
       );
       return;
     }
@@ -212,15 +258,7 @@ export default function AddToiletScreen() {
       longitude: coords.longitude,
     }));
     setUsedGpsLocation(true);
-    miniMapRef.current?.animateToRegion(
-      {
-        latitude: coords.latitude,
-        longitude: coords.longitude,
-        latitudeDelta: 0.015,
-        longitudeDelta: 0.015,
-      },
-      500
-    );
+    syncMapsToCoordinates(coords.latitude, coords.longitude);
   };
 
   const handlePickFromGallery = async () => {
@@ -272,7 +310,7 @@ export default function AddToiletScreen() {
 
     setErrors(validationErrors);
     if (hasValidationErrors(validationErrors)) {
-      setSubmitError('Please fix the highlighted fields above before saving.');
+      setSubmitError('Please check the highlighted fields above.');
       return;
     }
 
@@ -321,9 +359,10 @@ export default function AddToiletScreen() {
   };
 
   return (
-    <>
+    <View style={styles.screenContainer}>
       <Tabs.Screen
         options={{
+          headerShown: true,
           headerTitle: editingToilet
             ? 'Suggest an Update'
             : 'Add a Public Toilet',
@@ -336,7 +375,7 @@ export default function AddToiletScreen() {
                 >
                   <Ionicons
                     name={ICONS.back.outline}
-                    size={24}
+                    size={SIZES.mapButtonIcon + 4}
                     color={COLORS.onPrimary}
                   />
                 </TouchableOpacity>
@@ -347,564 +386,997 @@ export default function AddToiletScreen() {
 
       <ScrollView
         ref={scrollViewRef}
-        style={styles.container}
-        contentContainerStyle={styles.content}
+        style={styles.scrollView}
+        contentContainerStyle={styles.scrollContent}
         keyboardShouldPersistTaps="handled"
       >
-        {/* Edit Mode Banner when arrived via "Suggest an update" */}
-        {editingToilet ? (
-          <View style={styles.editBanner}>
-            <View style={styles.editBannerTextWrapper}>
-              <Text style={styles.editBannerTitle}>
-                Updating: {editingToilet.name}
-              </Text>
-              <Text style={styles.editBannerSubtitle}>
-                Modify any field below and tap &quot;Save Update&quot;, or press &quot;Cancel&quot; to return to the List.
-              </Text>
-            </View>
-          </View>
-        ) : null}
-
-        {/* 1. Basic Information */}
+        {/* PART 1: Toilet Details Card */}
         <View style={styles.card}>
-          <Text style={styles.sectionTitle}>1. Basic Information</Text>
+          <Text style={styles.cardGroupTitle}>Toilet details</Text>
 
-          <Text style={styles.inputLabel}>Toilet Name *</Text>
-          <TextInput
-            style={[styles.textInput, errors.name ? styles.inputError : null]}
-            placeholder="e.g. Karaköy İskele Meydanı İBB WC"
-            placeholderTextColor={COLORS.textMuted}
-            value={draft.name}
-            onChangeText={(text) => updateField('name', text)}
-          />
-          {errors.name ? (
-            <Text style={styles.errorText}>{errors.name}</Text>
-          ) : null}
-
-          <Text style={styles.inputLabel}>Address / Landmark (Optional)</Text>
-          <TextInput
-            style={styles.textInput}
-            placeholder="e.g. Near the ferry terminal entrance"
-            placeholderTextColor={COLORS.textMuted}
-            value={draft.address}
-            onChangeText={(text) => updateField('address', text)}
-          />
-
-          <Text style={styles.inputLabel}>Description & Tips (Optional)</Text>
-          <TextInput
-            style={[styles.textInput, styles.multilineInput]}
-            placeholder="e.g. Elevator available, turnstile accepts Istanbulkart..."
-            placeholderTextColor={COLORS.textMuted}
-            value={draft.description}
-            onChangeText={(text) => updateField('description', text)}
-            multiline
-            numberOfLines={3}
-          />
-        </View>
-
-        {/* 2. Price & Payment Methods */}
-        <View style={styles.card}>
-          <Text style={styles.sectionTitle}>2. Entry Fee & Payment</Text>
-
-          <View style={styles.toggleRow}>
-            <TouchableOpacity
-              style={[
-                styles.toggleOption,
-                draft.isFree ? styles.optionActive : styles.optionInactive,
-              ]}
-              onPress={() => updateField('isFree', true)}
-              activeOpacity={0.8}
-            >
-              <Ionicons
-                name={getIconName(ICONS.free, draft.isFree)}
-                size={18}
-                color={draft.isFree ? COLORS.onPrimary : COLORS.inactive}
-              />
-              <Text
-                style={[
-                  styles.toggleOptionText,
-                  {
-                    color: draft.isFree
-                      ? COLORS.onPrimary
-                      : COLORS.textSecondary,
-                  },
-                ]}
-              >
-                Free
-              </Text>
-            </TouchableOpacity>
-
-            <TouchableOpacity
-              style={[
-                styles.toggleOption,
-                !draft.isFree ? styles.optionActive : styles.optionInactive,
-              ]}
-              onPress={() => updateField('isFree', false)}
-              activeOpacity={0.8}
-            >
-              <Ionicons
-                name={getIconName(ICONS.free, !draft.isFree)}
-                size={18}
-                color={!draft.isFree ? COLORS.onPrimary : COLORS.inactive}
-              />
-              <Text
-                style={[
-                  styles.toggleOptionText,
-                  {
-                    color: !draft.isFree
-                      ? COLORS.onPrimary
-                      : COLORS.textSecondary,
-                  },
-                ]}
-              >
-                Paid (TRY)
-              </Text>
-            </TouchableOpacity>
-          </View>
-
-          {!draft.isFree ? (
-            <>
-              <Text style={styles.inputLabel}>Price in TRY *</Text>
-              <TextInput
-                style={[
-                  styles.textInput,
-                  errors.price ? styles.inputError : null,
-                ]}
-                placeholder="e.g. 5"
-                placeholderTextColor={COLORS.textMuted}
-                keyboardType="numeric"
-                value={draft.priceText}
-                onChangeText={(text) => updateField('priceText', text)}
-              />
-              {errors.price ? (
-                <Text style={styles.errorText}>{errors.price}</Text>
-              ) : null}
-
-              <Text style={styles.inputLabel}>Accepted Payment Methods *</Text>
-              <View style={styles.checkboxList}>
-                {PAYMENT_OPTIONS.map((option) => {
-                  const isSelected = draft.paymentMethods.includes(option.key);
-                  return (
-                    <TouchableOpacity
-                      key={option.key}
-                      style={[
-                        styles.checkboxChip,
-                        isSelected
-                          ? styles.optionActive
-                          : styles.optionInactive,
-                      ]}
-                      onPress={() => togglePaymentMethod(option.key)}
-                      activeOpacity={0.8}
-                    >
-                      <Ionicons
-                        name={getIconName(ICONS.checkbox, isSelected)}
-                        size={18}
-                        color={isSelected ? COLORS.onPrimary : COLORS.inactive}
-                      />
-                      <Text
-                        style={[
-                          styles.checkboxLabel,
-                          {
-                            color: isSelected
-                              ? COLORS.onPrimary
-                              : COLORS.textSecondary,
-                          },
-                        ]}
-                      >
-                        {option.label}
-                      </Text>
-                    </TouchableOpacity>
-                  );
-                })}
-              </View>
-              {errors.paymentMethods ? (
-                <Text style={styles.errorText}>{errors.paymentMethods}</Text>
-              ) : null}
-            </>
-          ) : null}
-        </View>
-
-        {/* 3. Opening Hours */}
-        <View style={styles.card}>
-          <Text style={styles.sectionTitle}>3. Opening Hours</Text>
-
-          <TouchableOpacity
-            style={[
-              styles.fullWidthToggle,
-              draft.is24Hours ? styles.optionActive : styles.optionInactive,
-            ]}
-            onPress={() => updateField('is24Hours', !draft.is24Hours)}
-            activeOpacity={0.8}
-          >
-            <Ionicons
-              name={getIconName(ICONS.openNow, draft.is24Hours)}
-              size={20}
-              color={draft.is24Hours ? COLORS.onPrimary : COLORS.inactive}
+          {/* 1. Toilet Name */}
+          <View style={styles.sectionBlock}>
+            <Text style={styles.fieldLabel}>Toilet Name *</Text>
+            <TextInput
+              style={[styles.textInput, errors.name ? styles.inputError : null]}
+              placeholder="e.g. Sultanahmet Meydanı Genel WC"
+              placeholderTextColor={COLORS.textMuted}
+              value={draft.name}
+              onChangeText={(text) => updateField('name', text)}
             />
-            <Text
-              style={[
-                styles.toggleOptionText,
-                {
-                  color: draft.is24Hours
-                    ? COLORS.onPrimary
-                    : COLORS.textSecondary,
-                },
-              ]}
-            >
-              Open 24/7
+            {errors.name ? (
+              <Text style={styles.errorText}>{errors.name}</Text>
+            ) : null}
+
+            {/* 2. Address */}
+            <Text style={[styles.fieldLabel, styles.fieldSpacingTop]}>
+              Address (optional)
             </Text>
-          </TouchableOpacity>
-
-          {!draft.is24Hours ? (
-            <View style={styles.hoursInputsRow}>
-              <View style={styles.hourColumn}>
-                <Text style={styles.inputLabel}>Opens (HH:MM) *</Text>
-                <TextInput
-                  style={[
-                    styles.textInput,
-                    errors.openingHours ? styles.inputError : null,
-                  ]}
-                  placeholder="07:00"
-                  placeholderTextColor={COLORS.textMuted}
-                  value={draft.openTime}
-                  onChangeText={(text) => updateField('openTime', text)}
-                  maxLength={5}
-                />
-              </View>
-              <View style={styles.hourColumn}>
-                <Text style={styles.inputLabel}>Closes (HH:MM) *</Text>
-                <TextInput
-                  style={[
-                    styles.textInput,
-                    errors.openingHours ? styles.inputError : null,
-                  ]}
-                  placeholder="22:00"
-                  placeholderTextColor={COLORS.textMuted}
-                  value={draft.closeTime}
-                  onChangeText={(text) => updateField('closeTime', text)}
-                  maxLength={5}
-                />
-              </View>
-            </View>
-          ) : null}
-
-          {errors.openingHours ? (
-            <Text style={styles.errorText}>{errors.openingHours}</Text>
-          ) : null}
-        </View>
-
-        {/* 4. Toilet Types */}
-        <View style={styles.card}>
-          <Text style={styles.sectionTitle}>4. Available Toilet Types *</Text>
-
-          <View style={styles.checkboxList}>
-            {TYPE_OPTIONS.map((option) => {
-              const isChecked = draft.types[option.key];
-              return (
-                <TouchableOpacity
-                  key={option.key}
-                  style={[
-                    styles.checkboxChip,
-                    isChecked ? styles.optionActive : styles.optionInactive,
-                  ]}
-                  onPress={() => toggleToiletType(option.key)}
-                  activeOpacity={0.8}
-                >
-                  <Ionicons
-                    name={getIconName(ICONS.checkbox, isChecked)}
-                    size={18}
-                    color={isChecked ? COLORS.onPrimary : COLORS.inactive}
-                  />
-                  <Text
-                    style={[
-                      styles.checkboxLabel,
-                      {
-                        color: isChecked
-                          ? COLORS.onPrimary
-                          : COLORS.textSecondary,
-                      },
-                    ]}
-                  >
-                    {option.label}
-                  </Text>
-                </TouchableOpacity>
-              );
-            })}
-          </View>
-
-          {errors.types ? (
-            <Text style={styles.errorText}>{errors.types}</Text>
-          ) : null}
-        </View>
-
-        {/* 5. Location Selection (GPS or Tap on Map) */}
-        <View style={styles.card}>
-          <Text style={styles.sectionTitle}>5. Toilet Location *</Text>
-          <Text style={styles.helperText}>
-            Tap the button to use your current GPS position, or tap anywhere on the map below to place the marker.
-          </Text>
-
-          <TouchableOpacity
-            style={[
-              styles.fullWidthToggle,
-              usedGpsLocation ? styles.optionActive : styles.optionInactive,
-            ]}
-            onPress={handleUseCurrentLocation}
-            activeOpacity={0.85}
-          >
-            <Ionicons
-              name={getIconName(ICONS.location, usedGpsLocation)}
-              size={20}
-              color={usedGpsLocation ? COLORS.onPrimary : COLORS.primary}
+            <TextInput
+              style={styles.textInput}
+              placeholder="e.g. Sultan Ahmet, Atmeydanı Cd., Fatih"
+              placeholderTextColor={COLORS.textMuted}
+              value={draft.address}
+              onChangeText={(text) => updateField('address', text)}
             />
-            <Text
-              style={[
-                styles.toggleOptionText,
-                {
-                  color: usedGpsLocation ? COLORS.onPrimary : COLORS.primary,
-                },
-              ]}
-            >
-              {usedGpsLocation
-                ? 'Using Current GPS Location'
-                : 'Use My Current Location'}
-            </Text>
-          </TouchableOpacity>
-
-          <View style={styles.miniMapWrapper}>
-            <MapView
-              ref={miniMapRef}
-              style={styles.miniMap}
-              initialRegion={{
-                latitude: draft.latitude,
-                longitude: draft.longitude,
-                latitudeDelta: 0.03,
-                longitudeDelta: 0.03,
-              }}
-              onPress={handleMapPress}
-            >
-              <Marker
-                coordinate={{
-                  latitude: draft.latitude,
-                  longitude: draft.longitude,
-                }}
-                draggable
-                onDragEnd={(e) => {
-                  setDraft((prev) => ({
-                    ...prev,
-                    latitude: e.nativeEvent.coordinate.latitude,
-                    longitude: e.nativeEvent.coordinate.longitude,
-                  }));
-                  setUsedGpsLocation(false);
-                }}
-                pinColor={COLORS.primary}
-              />
-            </MapView>
           </View>
 
-          <Text style={styles.coordsText}>
-            Selected Coordinates: {draft.latitude.toFixed(5)},{' '}
-            {draft.longitude.toFixed(5)}
-          </Text>
+          <View style={styles.sectionDivider} />
 
-          {errors.location ? (
-            <Text style={styles.errorText}>{errors.location}</Text>
-          ) : null}
-        </View>
+          {/* 3. Map Point */}
+          <View style={styles.sectionBlock}>
+            <View style={styles.rowBetween}>
+              <Text style={styles.fieldLabelNoMargin}>Map Point *</Text>
 
-        {/* 6. Photo Picker */}
-        <View style={styles.card}>
-          <Text style={styles.sectionTitle}>6. Photo (Optional)</Text>
-
-          <View style={styles.toggleRow}>
-            <TouchableOpacity
-              style={[
-                styles.toggleOption,
-                draft.photoUri ? styles.optionActive : styles.optionInactive,
-              ]}
-              onPress={handlePickFromGallery}
-              activeOpacity={0.8}
-            >
-              <Ionicons
-                name={getIconName(ICONS.image, Boolean(draft.photoUri))}
-                size={18}
-                color={draft.photoUri ? COLORS.onPrimary : COLORS.primary}
-              />
-              <Text
-                style={[
-                  styles.toggleOptionText,
-                  { color: draft.photoUri ? COLORS.onPrimary : COLORS.primary },
-                ]}
-              >
-                Pick Photo
-              </Text>
-            </TouchableOpacity>
-
-            <TouchableOpacity
-              style={[styles.toggleOption, styles.optionInactive]}
-              onPress={handleTakePhoto}
-              activeOpacity={0.8}
-            >
-              <Ionicons
-                name={ICONS.camera.outline}
-                size={18}
-                color={COLORS.primary}
-              />
-              <Text
-                style={[styles.toggleOptionText, { color: COLORS.primary }]}
-              >
-                Take Photo
-              </Text>
-            </TouchableOpacity>
-          </View>
-
-          {draft.photoUri ? (
-            <View style={styles.photoPreviewBox}>
-              <Image
-                source={{ uri: draft.photoUri }}
-                style={styles.photoPreview}
-                resizeMode="cover"
-              />
               <TouchableOpacity
-                style={styles.removePhotoButton}
-                onPress={() => updateField('photoUri', undefined)}
-                activeOpacity={0.8}
+                style={[
+                  styles.gpsButton,
+                  usedGpsLocation ? styles.segmentBtnActive : null,
+                ]}
+                onPress={handleUseCurrentLocation}
+                activeOpacity={0.85}
               >
                 <Ionicons
-                  name={ICONS.close.filled}
-                  size={18}
-                  color={COLORS.danger}
+                  name={getIconName(ICONS.myLocation, usedGpsLocation)}
+                  size={SIZES.filterChipIcon}
+                  color={usedGpsLocation ? COLORS.onPrimary : COLORS.primary}
                 />
-                <Text style={styles.removePhotoText}>Remove Photo</Text>
+                <Text
+                  style={[
+                    styles.gpsButtonText,
+                    {
+                      color: usedGpsLocation
+                        ? COLORS.onPrimary
+                        : COLORS.primary,
+                    },
+                  ]}
+                >
+                  Use my location
+                </Text>
               </TouchableOpacity>
             </View>
-          ) : (
-            <Text style={styles.helperText}>
-              No photo attached yet. Adding a photo of the entrance helps users recognize the toilet quickly.
+
+            <View style={styles.miniMapWrapper}>
+              <MapView
+                ref={miniMapRef}
+                style={styles.miniMap}
+                initialRegion={{
+                  latitude: draft.latitude,
+                  longitude: draft.longitude,
+                  latitudeDelta: 0.015,
+                  longitudeDelta: 0.015,
+                }}
+                onPress={handleMapPress}
+              >
+                <Marker
+                  coordinate={{
+                    latitude: draft.latitude,
+                    longitude: draft.longitude,
+                  }}
+                  draggable
+                  onDragEnd={(e) => {
+                    setDraft((prev) => ({
+                      ...prev,
+                      latitude: e.nativeEvent.coordinate.latitude,
+                      longitude: e.nativeEvent.coordinate.longitude,
+                    }));
+                    setUsedGpsLocation(false);
+                  }}
+                  pinColor={COLORS.primary}
+                />
+              </MapView>
+
+              {/* Full Screen Map Expand Button */}
+              <TouchableOpacity
+                style={styles.expandMapButton}
+                onPress={() => setIsFullMapVisible(true)}
+                accessibilityLabel="Open full screen map"
+                activeOpacity={0.85}
+              >
+                <Ionicons
+                  name={ICONS.expand.outline}
+                  size={SIZES.detailIcon}
+                  color={COLORS.text}
+                />
+              </TouchableOpacity>
+            </View>
+
+            <Text style={styles.mapHintText}>
+              Tap map or expand to full screen ({draft.latitude.toFixed(4)},{' '}
+              {draft.longitude.toFixed(4)})
             </Text>
-          )}
+
+            {errors.location ? (
+              <Text style={styles.errorText}>{errors.location}</Text>
+            ) : null}
+          </View>
+
+          <View style={styles.sectionDivider} />
+
+          {/* 4. Entry Fee (Paid on left, Free on right; fee input box under Price text) */}
+          <View style={styles.sectionBlock}>
+            <Text style={styles.fieldLabel}>Entry Fee</Text>
+
+            <View style={styles.segmentedRow}>
+              <TouchableOpacity
+                style={[
+                  styles.segmentBtn,
+                  !draft.isFree
+                    ? styles.segmentBtnActive
+                    : styles.segmentBtnInactive,
+                ]}
+                onPress={() => updateField('isFree', false)}
+                activeOpacity={0.85}
+              >
+                <Text
+                  style={[
+                    styles.segmentBtnText,
+                    {
+                      color: !draft.isFree
+                        ? COLORS.onPrimary
+                        : COLORS.textSecondary,
+                    },
+                  ]}
+                >
+                  Paid
+                </Text>
+              </TouchableOpacity>
+
+              <TouchableOpacity
+                style={[
+                  styles.segmentBtn,
+                  draft.isFree
+                    ? styles.segmentBtnActive
+                    : styles.segmentBtnInactive,
+                ]}
+                onPress={() => updateField('isFree', true)}
+                activeOpacity={0.85}
+              >
+                <Text
+                  style={[
+                    styles.segmentBtnText,
+                    {
+                      color: draft.isFree
+                        ? COLORS.onPrimary
+                        : COLORS.textSecondary,
+                    },
+                  ]}
+                >
+                  Free
+                </Text>
+              </TouchableOpacity>
+            </View>
+
+            {!draft.isFree ? (
+              <View style={styles.paidDetailsBlock}>
+                <Text style={styles.subFieldLabel}>Price (TRY) *</Text>
+                <View
+                  style={[
+                    styles.priceInputBoxUnderText,
+                    errors.price ? styles.inputError : null,
+                  ]}
+                >
+                  <Text style={styles.currencySymbol}>₺</Text>
+                  <TextInput
+                    style={styles.priceInput}
+                    value={draft.priceText}
+                    onChangeText={(text) => updateField('priceText', text)}
+                    keyboardType="numeric"
+                    placeholder="10"
+                    placeholderTextColor={COLORS.textMuted}
+                    maxLength={5}
+                  />
+                </View>
+                {errors.price ? (
+                  <Text style={styles.errorText}>{errors.price}</Text>
+                ) : null}
+
+                <Text style={[styles.subFieldLabel, styles.fieldSpacingTop]}>
+                  Payment Methods *
+                </Text>
+                <View style={styles.checkboxGrid}>
+                  {PAYMENT_OPTIONS.map((option) => {
+                    const isSelected = draft.paymentMethods.includes(
+                      option.key
+                    );
+                    return (
+                      <TouchableOpacity
+                        key={option.key}
+                        style={[
+                          styles.checkboxOption,
+                          isSelected
+                            ? styles.checkboxOptionSelected
+                            : styles.checkboxOptionUnselected,
+                        ]}
+                        onPress={() => togglePaymentMethod(option.key)}
+                        activeOpacity={0.85}
+                      >
+                        <Ionicons
+                          name={getIconName(ICONS.checkbox, isSelected)}
+                          size={SIZES.detailIcon}
+                          color={
+                            isSelected ? COLORS.primary : COLORS.inactive
+                          }
+                        />
+                        <Text
+                          style={[
+                            styles.checkboxLabel,
+                            {
+                              color: isSelected
+                                ? COLORS.primary
+                                : COLORS.text,
+                            },
+                          ]}
+                        >
+                          {option.label}
+                        </Text>
+                      </TouchableOpacity>
+                    );
+                  })}
+                </View>
+                {errors.paymentMethods ? (
+                  <Text style={styles.errorText}>{errors.paymentMethods}</Text>
+                ) : null}
+              </View>
+            ) : null}
+          </View>
+
+          <View style={styles.sectionDivider} />
+
+          {/* 5. Opening Hours (Rolling Wheel Picker instead of keyboard typing) */}
+          <View style={styles.sectionBlock}>
+            <View style={styles.rowBetween}>
+              <Text style={styles.fieldLabelNoMargin}>Opening Hours</Text>
+
+              <TouchableOpacity
+                style={[
+                  styles.checkboxOption,
+                  draft.is24Hours
+                    ? styles.checkboxOptionSelected
+                    : styles.checkboxOptionUnselected,
+                ]}
+                onPress={() => updateField('is24Hours', !draft.is24Hours)}
+                activeOpacity={0.85}
+              >
+                <Ionicons
+                  name={getIconName(ICONS.checkbox, draft.is24Hours)}
+                  size={SIZES.detailIcon}
+                  color={draft.is24Hours ? COLORS.primary : COLORS.inactive}
+                />
+                <Text
+                  style={[
+                    styles.checkboxLabel,
+                    {
+                      color: draft.is24Hours ? COLORS.primary : COLORS.text,
+                    },
+                  ]}
+                >
+                  Open 24/7
+                </Text>
+              </TouchableOpacity>
+            </View>
+
+            {!draft.is24Hours ? (
+              <View style={styles.hoursInputRow}>
+                <View style={styles.hourInputGroup}>
+                  <Text style={styles.subFieldLabel}>Opens *</Text>
+                  <TouchableOpacity
+                    style={[
+                      styles.rollingTimeSelector,
+                      errors.openingHours ? styles.inputError : null,
+                    ]}
+                    onPress={() => setActiveTimePicker('openTime')}
+                    activeOpacity={0.8}
+                  >
+                    <Ionicons
+                      name={ICONS.openNow.outline}
+                      size={SIZES.detailIcon}
+                      color={COLORS.primary}
+                    />
+                    <Text style={styles.rollingTimeText}>
+                      {draft.openTime}
+                    </Text>
+                  </TouchableOpacity>
+                </View>
+
+                <Text style={styles.timeDash}>–</Text>
+
+                <View style={styles.hourInputGroup}>
+                  <Text style={styles.subFieldLabel}>Closes *</Text>
+                  <TouchableOpacity
+                    style={[
+                      styles.rollingTimeSelector,
+                      errors.openingHours ? styles.inputError : null,
+                    ]}
+                    onPress={() => setActiveTimePicker('closeTime')}
+                    activeOpacity={0.8}
+                  >
+                    <Ionicons
+                      name={ICONS.openNow.outline}
+                      size={SIZES.detailIcon}
+                      color={COLORS.primary}
+                    />
+                    <Text style={styles.rollingTimeText}>
+                      {draft.closeTime}
+                    </Text>
+                  </TouchableOpacity>
+                </View>
+              </View>
+            ) : null}
+
+            {errors.openingHours ? (
+              <Text style={styles.errorText}>{errors.openingHours}</Text>
+            ) : null}
+          </View>
+
+          <View style={styles.sectionDivider} />
+
+          {/* 6. Toilet Types */}
+          <View style={styles.sectionBlock}>
+            <Text style={styles.fieldLabel}>Toilet Types *</Text>
+
+            <View style={styles.typesTwoColGrid}>
+              {TYPE_OPTIONS.map((option) => {
+                const isChecked = draft.types[option.key];
+                return (
+                  <TouchableOpacity
+                    key={option.key}
+                    style={[
+                      styles.typeGridOption,
+                      isChecked
+                        ? styles.checkboxOptionSelected
+                        : styles.checkboxOptionUnselected,
+                    ]}
+                    onPress={() => toggleToiletType(option.key)}
+                    activeOpacity={0.85}
+                  >
+                    <Ionicons
+                      name={getIconName(ICONS.checkbox, isChecked)}
+                      size={SIZES.detailIcon}
+                      color={isChecked ? COLORS.primary : COLORS.inactive}
+                    />
+                    <Text
+                      style={[
+                        styles.checkboxLabel,
+                        { color: isChecked ? COLORS.primary : COLORS.text },
+                      ]}
+                    >
+                      {option.label}
+                    </Text>
+                    {option.showWheelchair ? (
+                      <FontAwesome
+                        name={WHEELCHAIR_ICON}
+                        size={SIZES.compactIcon}
+                        color={
+                          isChecked ? COLORS.primary : COLORS.textSecondary
+                        }
+                      />
+                    ) : null}
+                  </TouchableOpacity>
+                );
+              })}
+            </View>
+
+            {errors.types ? (
+              <Text style={styles.errorText}>{errors.types}</Text>
+            ) : null}
+          </View>
+        </View>
+
+        {/* PART 2: Collapsible "More details" Card (Photo & Description) */}
+        <View style={styles.card}>
+          <TouchableOpacity
+            style={styles.moreDetailsHeader}
+            onPress={() => setIsMoreDetailsOpen((prev) => !prev)}
+            activeOpacity={0.75}
+          >
+            <Text style={styles.cardGroupTitleNoMargin}>More details</Text>
+            <Ionicons
+              name={
+                isMoreDetailsOpen
+                  ? ICONS.chevronRight.outline
+                  : ICONS.chevronDown.outline
+              }
+              size={SIZES.cardTrustIcon}
+              color={COLORS.textSecondary}
+            />
+          </TouchableOpacity>
+
+          {isMoreDetailsOpen ? (
+            <View style={styles.moreDetailsBody}>
+              <View style={styles.sectionDividerTop} />
+
+              {/* Photo */}
+              <Text style={styles.fieldLabel}>Photo (optional)</Text>
+              {draft.photoUri ? (
+                <View style={styles.photoPreviewContainer}>
+                  <Image
+                    source={{ uri: draft.photoUri }}
+                    style={styles.photoPreview}
+                    resizeMode="cover"
+                  />
+                  <TouchableOpacity
+                    style={styles.removePhotoBadge}
+                    onPress={() => updateField('photoUri', undefined)}
+                    accessibilityLabel="Remove photo"
+                    activeOpacity={0.85}
+                  >
+                    <Ionicons
+                      name={ICONS.close.filled}
+                      size={SIZES.cardTrustIcon}
+                      color={COLORS.danger}
+                    />
+                  </TouchableOpacity>
+                </View>
+              ) : (
+                <View style={styles.photoEmptyBox}>
+                  <Ionicons
+                    name={ICONS.image.outline}
+                    size={SIZES.mapCircleButton}
+                    color={COLORS.inactive}
+                  />
+                  <Text style={styles.photoEmptyText}>No photo selected</Text>
+                </View>
+              )}
+
+              <View style={styles.photoButtonsRow}>
+                <TouchableOpacity
+                  style={styles.photoActionBtn}
+                  onPress={handlePickFromGallery}
+                  activeOpacity={0.85}
+                >
+                  <Ionicons
+                    name={getIconName(ICONS.image, Boolean(draft.photoUri))}
+                    size={SIZES.detailIcon}
+                    color={COLORS.primary}
+                  />
+                  <Text style={styles.photoActionBtnText}>Gallery</Text>
+                </TouchableOpacity>
+
+                <TouchableOpacity
+                  style={styles.photoActionBtn}
+                  onPress={handleTakePhoto}
+                  activeOpacity={0.85}
+                >
+                  <Ionicons
+                    name={ICONS.camera.outline}
+                    size={SIZES.detailIcon}
+                    color={COLORS.primary}
+                  />
+                  <Text style={styles.photoActionBtnText}>Camera</Text>
+                </TouchableOpacity>
+              </View>
+
+              <View style={styles.sectionDivider} />
+
+              {/* Description */}
+              <Text style={styles.fieldLabel}>Description (optional)</Text>
+              <TextInput
+                style={[styles.textInput, styles.multilineInput]}
+                placeholder="e.g. Clean municipal toilet near the tram stop..."
+                placeholderTextColor={COLORS.textMuted}
+                value={draft.description}
+                onChangeText={(text) => updateField('description', text)}
+                multiline
+                numberOfLines={3}
+              />
+            </View>
+          ) : null}
         </View>
 
         {submitError ? (
           <View style={styles.submitErrorBanner}>
             <Ionicons
               name={ICONS.warning.outline}
-              size={18}
+              size={SIZES.detailIcon}
               color={COLORS.danger}
             />
             <Text style={styles.submitErrorText}>{submitError}</Text>
           </View>
         ) : null}
-
-        {/* Cancel and Submit Buttons Row */}
-        <View style={styles.formButtonsRow}>
-          <TouchableOpacity
-            style={styles.cancelButton}
-            onPress={handleCancelPress}
-            activeOpacity={0.85}
-          >
-            <Ionicons
-              name={ICONS.close.outline}
-              size={20}
-              color={COLORS.textSecondary}
-            />
-            <Text style={styles.cancelButtonText}>Cancel</Text>
-          </TouchableOpacity>
-
-          <TouchableOpacity
-            style={styles.submitButton}
-            onPress={handleSubmit}
-            activeOpacity={0.85}
-          >
-            <Ionicons
-              name={editingToilet ? ICONS.edit.filled : ICONS.add.filled}
-              size={20}
-              color={COLORS.onPrimary}
-            />
-            <Text style={styles.submitButtonText}>
-              {editingToilet ? 'Save Update' : 'Add Public Toilet'}
-            </Text>
-          </TouchableOpacity>
-        </View>
       </ScrollView>
-    </>
+
+      {/* Clean Fixed Bottom Bar (Cancel in grey, Save in blue) */}
+      <View
+        style={[
+          styles.bottomBar,
+          { paddingBottom: Math.max(insets.bottom, SPACING.sm) },
+        ]}
+      >
+        <TouchableOpacity
+          style={styles.cancelBottomButton}
+          onPress={handleCancelPress}
+          activeOpacity={0.85}
+        >
+          <Text style={styles.cancelBottomButtonText}>Cancel</Text>
+        </TouchableOpacity>
+
+        <TouchableOpacity
+          style={styles.saveBottomButton}
+          onPress={handleSubmit}
+          activeOpacity={0.85}
+        >
+          <Text style={styles.saveBottomButtonText}>
+            {editingToilet ? 'Save update' : 'Add toilet'}
+          </Text>
+        </TouchableOpacity>
+      </View>
+
+      {/* Rolling Wheel Time Picker Modal */}
+      <RollingTimePickerModal
+        visible={activeTimePicker !== null}
+        title={
+          activeTimePicker === 'openTime'
+            ? 'Select Opening Time'
+            : 'Select Closing Time'
+        }
+        value={
+          activeTimePicker === 'openTime' ? draft.openTime : draft.closeTime
+        }
+        onClose={() => setActiveTimePicker(null)}
+        onConfirm={(selectedTime) => {
+          if (activeTimePicker) {
+            updateField(activeTimePicker, selectedTime);
+          }
+        }}
+      />
+
+      {/* Full Screen Map Modal for Precise Location Picking */}
+      <Modal
+        visible={isFullMapVisible}
+        animationType="slide"
+        onRequestClose={() => setIsFullMapVisible(false)}
+      >
+        <View style={styles.fullMapContainer}>
+          <MapView
+            ref={fullMapRef}
+            style={styles.fullMap}
+            initialRegion={{
+              latitude: draft.latitude,
+              longitude: draft.longitude,
+              latitudeDelta: 0.015,
+              longitudeDelta: 0.015,
+            }}
+            onPress={handleMapPress}
+          >
+            <Marker
+              coordinate={{
+                latitude: draft.latitude,
+                longitude: draft.longitude,
+              }}
+              draggable
+              onDragEnd={(e) => {
+                const { latitude, longitude } = e.nativeEvent.coordinate;
+                setDraft((prev) => ({ ...prev, latitude, longitude }));
+                setUsedGpsLocation(false);
+                miniMapRef.current?.animateToRegion(
+                  {
+                    latitude,
+                    longitude,
+                    latitudeDelta: 0.015,
+                    longitudeDelta: 0.015,
+                  },
+                  300
+                );
+              }}
+              pinColor={COLORS.primary}
+            />
+          </MapView>
+
+          {/* Top Floating Close Button */}
+          <View
+            style={[
+              styles.fullMapTopBar,
+              { top: Math.max(insets.top, SPACING.md) },
+            ]}
+          >
+            <TouchableOpacity
+              style={styles.fullMapCircleBtn}
+              onPress={() => setIsFullMapVisible(false)}
+              accessibilityLabel="Close full screen map"
+              activeOpacity={0.85}
+            >
+              <Ionicons
+                name={ICONS.back.outline}
+                size={SIZES.cardTrustIcon}
+                color={COLORS.text}
+              />
+            </TouchableOpacity>
+
+            <View style={styles.fullMapHintPill}>
+              <Text style={styles.fullMapHintText}>
+                Tap anywhere or drag the pin
+              </Text>
+            </View>
+          </View>
+
+          {/* Floating My-Location Circle Button */}
+          <Pressable
+            onPress={handleUseCurrentLocation}
+            accessibilityLabel="Use my location"
+            style={({ pressed }) => [
+              styles.fullMapMyLocationBtn,
+              { bottom: Math.max(insets.bottom, SPACING.md) + 66 },
+              pressed ? styles.segmentBtnActive : styles.fullMapMyLocationIdle,
+            ]}
+          >
+            {({ pressed }) => (
+              <Ionicons
+                name={getIconName(ICONS.myLocation, pressed)}
+                size={SIZES.mapButtonIcon}
+                color={pressed ? COLORS.onPrimary : COLORS.primary}
+              />
+            )}
+          </Pressable>
+
+          {/* Bottom Confirm Bar */}
+          <View
+            style={[
+              styles.fullMapBottomBar,
+              { paddingBottom: Math.max(insets.bottom, SPACING.md) },
+            ]}
+          >
+            <TouchableOpacity
+              style={styles.saveBottomButton}
+              onPress={() => setIsFullMapVisible(false)}
+              activeOpacity={0.85}
+            >
+              <Text style={styles.saveBottomButtonText}>Confirm location</Text>
+            </TouchableOpacity>
+          </View>
+        </View>
+      </Modal>
+    </View>
   );
 }
 
 const styles = StyleSheet.create({
-  container: {
+  screenContainer: {
     flex: 1,
     backgroundColor: COLORS.background,
   },
-  content: {
-    padding: SPACING.md,
-    gap: SPACING.md,
-    paddingBottom: SPACING.xl,
-  },
   headerBackButton: {
-    flexDirection: 'row',
-    alignItems: 'center',
     paddingHorizontal: SPACING.md,
     paddingVertical: SPACING.xs,
   },
-  editBanner: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    backgroundColor: COLORS.primaryLight,
-    borderRadius: RADIUS.md,
-    padding: SPACING.md,
-    borderWidth: 1,
-    borderColor: COLORS.primary,
-    gap: SPACING.sm,
-  },
-  editBannerTextWrapper: {
+  scrollView: {
     flex: 1,
   },
-  editBannerTitle: {
-    fontSize: FONT_SIZES.sm,
-    fontWeight: '700',
-    color: COLORS.primary,
-  },
-  editBannerSubtitle: {
-    fontSize: FONT_SIZES.xs,
-    color: COLORS.textSecondary,
-    marginTop: 2,
+  scrollContent: {
+    padding: SPACING.md,
+    gap: SPACING.md,
+    paddingBottom: SPACING.lg,
   },
   card: {
     backgroundColor: COLORS.surface,
-    borderRadius: RADIUS.lg,
+    borderRadius: RADIUS.md,
     padding: SPACING.md,
     borderWidth: 1,
     borderColor: COLORS.border,
   },
-  sectionTitle: {
+  cardGroupTitle: {
     fontSize: FONT_SIZES.lg,
-    fontWeight: '700',
+    fontWeight: FONT_WEIGHTS.bold,
     color: COLORS.text,
-    marginBottom: SPACING.sm,
+    marginBottom: SPACING.md,
   },
-  inputLabel: {
+  cardGroupTitleNoMargin: {
+    fontSize: FONT_SIZES.lg,
+    fontWeight: FONT_WEIGHTS.bold,
+    color: COLORS.text,
+  },
+  moreDetailsHeader: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    paddingVertical: 2,
+  },
+  moreDetailsBody: {
+    width: '100%',
+  },
+  sectionBlock: {
+    width: '100%',
+  },
+  sectionDivider: {
+    height: 1,
+    backgroundColor: COLORS.border,
+    marginVertical: SPACING.md,
+  },
+  sectionDividerTop: {
+    height: 1,
+    backgroundColor: COLORS.border,
+    marginTop: SPACING.md,
+    marginBottom: SPACING.md,
+  },
+  fieldLabel: {
     fontSize: FONT_SIZES.sm,
-    fontWeight: '600',
+    fontWeight: FONT_WEIGHTS.bold,
+    color: COLORS.text,
+    marginBottom: SPACING.xs + 2,
+  },
+  fieldLabelNoMargin: {
+    fontSize: FONT_SIZES.sm,
+    fontWeight: FONT_WEIGHTS.bold,
+    color: COLORS.text,
+  },
+  subFieldLabel: {
+    fontSize: FONT_SIZES.xs,
+    fontWeight: FONT_WEIGHTS.detail,
     color: COLORS.textSecondary,
-    marginTop: SPACING.sm,
-    marginBottom: 6,
+    marginBottom: SPACING.xs,
+  },
+  fieldSpacingTop: {
+    marginTop: SPACING.sm + 2,
   },
   textInput: {
     backgroundColor: COLORS.background,
     borderWidth: 1,
     borderColor: COLORS.border,
-    borderRadius: RADIUS.md,
+    borderRadius: RADIUS.sm,
     paddingHorizontal: SPACING.md,
     paddingVertical: SPACING.sm,
-    minHeight: 46,
-    fontSize: FONT_SIZES.md,
+    minHeight: SIZES.searchBarHeight,
+    fontSize: FONT_SIZES.sm,
     color: COLORS.text,
   },
   multilineInput: {
-    minHeight: 80,
+    minHeight: SIZES.miniMapSize,
     textAlignVertical: 'top',
+  },
+  segmentedRow: {
+    flexDirection: 'row',
+    gap: SPACING.sm,
+  },
+  segmentBtn: {
+    flex: 1,
+    height: SIZES.searchBarHeight - 2,
+    borderRadius: RADIUS.sm,
+    borderWidth: 1,
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  segmentBtnActive: {
+    backgroundColor: COLORS.primary,
+    borderColor: COLORS.primary,
+  },
+  segmentBtnInactive: {
+    backgroundColor: COLORS.background,
+    borderColor: COLORS.border,
+  },
+  segmentBtnText: {
+    fontSize: FONT_SIZES.sm,
+    fontWeight: FONT_WEIGHTS.bold,
+  },
+  paidDetailsBlock: {
+    marginTop: SPACING.sm + 2,
+  },
+  priceInputBoxUnderText: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: COLORS.background,
+    borderWidth: 1,
+    borderColor: COLORS.primary,
+    borderRadius: RADIUS.sm,
+    paddingHorizontal: SPACING.md,
+    height: SIZES.searchBarHeight,
+    width: '100%',
+  },
+  currencySymbol: {
+    fontSize: FONT_SIZES.md,
+    fontWeight: FONT_WEIGHTS.bold,
+    color: COLORS.primary,
+    marginRight: SPACING.xs,
+  },
+  priceInput: {
+    flex: 1,
+    fontSize: FONT_SIZES.md,
+    fontWeight: FONT_WEIGHTS.bold,
+    color: COLORS.text,
+    paddingVertical: 0,
+  },
+  checkboxGrid: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: SPACING.xs + 2,
+  },
+  checkboxOption: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: SPACING.xs,
+    paddingHorizontal: SPACING.sm + 2,
+    paddingVertical: SPACING.xs + 2,
+    borderRadius: RADIUS.sm,
+    borderWidth: 1,
+  },
+  checkboxOptionSelected: {
+    backgroundColor: COLORS.primaryLight,
+    borderColor: COLORS.primary,
+  },
+  checkboxOptionUnselected: {
+    backgroundColor: COLORS.background,
+    borderColor: COLORS.border,
+  },
+  checkboxLabel: {
+    fontSize: FONT_SIZES.xs,
+    fontWeight: FONT_WEIGHTS.detail,
+  },
+  rowBetween: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+  },
+  hoursInputRow: {
+    flexDirection: 'row',
+    alignItems: 'flex-end',
+    gap: SPACING.sm,
+    marginTop: SPACING.sm,
+  },
+  hourInputGroup: {
+    flex: 1,
+  },
+  rollingTimeSelector: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: SPACING.xs,
+    backgroundColor: COLORS.background,
+    borderWidth: 1,
+    borderColor: COLORS.border,
+    borderRadius: RADIUS.sm,
+    height: SIZES.searchBarHeight,
+    paddingHorizontal: SPACING.sm,
+  },
+  rollingTimeText: {
+    fontSize: FONT_SIZES.md,
+    fontWeight: FONT_WEIGHTS.bold,
+    color: COLORS.text,
+  },
+  timeDash: {
+    fontSize: FONT_SIZES.lg,
+    fontWeight: FONT_WEIGHTS.bold,
+    color: COLORS.textSecondary,
+    paddingBottom: SPACING.sm,
+  },
+  typesTwoColGrid: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: SPACING.sm,
+  },
+  typeGridOption: {
+    width: '48%',
+    flexGrow: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: SPACING.xs,
+    paddingHorizontal: SPACING.sm + 2,
+    paddingVertical: SPACING.sm,
+    borderRadius: RADIUS.sm,
+    borderWidth: 1,
+  },
+  gpsButton: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: SPACING.xs,
+    paddingHorizontal: SPACING.sm + 2,
+    paddingVertical: SPACING.xs + 2,
+    borderRadius: RADIUS.sm,
+    borderWidth: 1,
+    borderColor: COLORS.primary,
+    backgroundColor: COLORS.surface,
+  },
+  gpsButtonText: {
+    fontSize: FONT_SIZES.xs,
+    fontWeight: FONT_WEIGHTS.bold,
+  },
+  miniMapWrapper: {
+    width: '100%',
+    height: 155,
+    borderRadius: RADIUS.sm,
+    overflow: 'hidden',
+    borderWidth: 1,
+    borderColor: COLORS.border,
+    marginTop: SPACING.sm,
+    position: 'relative',
+  },
+  miniMap: {
+    flex: 1,
+  },
+  expandMapButton: {
+    position: 'absolute',
+    top: SPACING.sm,
+    right: SPACING.sm,
+    width: SIZES.mapCircleButton,
+    height: SIZES.mapCircleButton,
+    borderRadius: RADIUS.sm,
+    backgroundColor: COLORS.surface,
+    borderWidth: 1,
+    borderColor: COLORS.border,
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  mapHintText: {
+    fontSize: FONT_SIZES.xs,
+    color: COLORS.textSecondary,
+    marginTop: SPACING.xs,
+  },
+  photoPreviewContainer: {
+    width: '100%',
+    height: 150,
+    borderRadius: RADIUS.sm,
+    overflow: 'hidden',
+    position: 'relative',
+    marginBottom: SPACING.sm,
+  },
+  photoPreview: {
+    width: '100%',
+    height: '100%',
+  },
+  removePhotoBadge: {
+    position: 'absolute',
+    top: SPACING.sm,
+    right: SPACING.sm,
+    backgroundColor: COLORS.surface,
+    borderRadius: RADIUS.full,
+    padding: 2,
+  },
+  photoEmptyBox: {
+    width: '100%',
+    height: 92,
+    borderRadius: RADIUS.sm,
+    backgroundColor: COLORS.background,
+    borderWidth: 1,
+    borderStyle: 'dashed',
+    borderColor: COLORS.border,
+    justifyContent: 'center',
+    alignItems: 'center',
+    gap: SPACING.xs,
+    marginBottom: SPACING.sm,
+  },
+  photoEmptyText: {
+    fontSize: FONT_SIZES.xs,
+    fontWeight: FONT_WEIGHTS.medium,
+    color: COLORS.textSecondary,
+  },
+  photoButtonsRow: {
+    flexDirection: 'row',
+    gap: SPACING.sm,
+  },
+  photoActionBtn: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: SPACING.xs,
+    height: SIZES.searchBarHeight - 4,
+    borderRadius: RADIUS.sm,
+    borderWidth: 1,
+    borderColor: COLORS.border,
+    backgroundColor: COLORS.background,
+  },
+  photoActionBtnText: {
+    fontSize: FONT_SIZES.xs,
+    fontWeight: FONT_WEIGHTS.bold,
+    color: COLORS.primary,
   },
   inputError: {
     borderColor: COLORS.danger,
@@ -912,127 +1384,16 @@ const styles = StyleSheet.create({
   },
   errorText: {
     fontSize: FONT_SIZES.xs,
-    fontWeight: '600',
+    fontWeight: FONT_WEIGHTS.detail,
     color: COLORS.danger,
-    marginTop: 6,
-  },
-  helperText: {
-    fontSize: FONT_SIZES.xs,
-    color: COLORS.textSecondary,
-    lineHeight: 18,
-    marginBottom: SPACING.sm,
-  },
-  toggleRow: {
-    flexDirection: 'row',
-    gap: SPACING.sm,
-    marginBottom: SPACING.xs,
-  },
-  toggleOption: {
-    flex: 1,
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 6,
-    minHeight: 46,
-    borderRadius: RADIUS.md,
-    borderWidth: 1.5,
-    paddingHorizontal: SPACING.sm,
-  },
-  fullWidthToggle: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 8,
-    minHeight: 46,
-    borderRadius: RADIUS.md,
-    borderWidth: 1.5,
-    paddingHorizontal: SPACING.md,
-    marginBottom: SPACING.sm,
-  },
-  optionActive: {
-    backgroundColor: COLORS.primary,
-    borderColor: COLORS.primary,
-  },
-  optionInactive: {
-    backgroundColor: COLORS.surface,
-    borderColor: COLORS.border,
-  },
-  toggleOptionText: {
-    fontSize: FONT_SIZES.sm,
-    fontWeight: '700',
-  },
-  checkboxList: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: SPACING.sm,
-    marginTop: 4,
-  },
-  checkboxChip: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-    minHeight: 42,
-    paddingHorizontal: SPACING.md,
-    paddingVertical: SPACING.xs,
-    borderRadius: RADIUS.md,
-    borderWidth: 1,
-  },
-  checkboxLabel: {
-    fontSize: FONT_SIZES.sm,
-    fontWeight: '600',
-  },
-  hoursInputsRow: {
-    flexDirection: 'row',
-    gap: SPACING.sm,
-  },
-  hourColumn: {
-    flex: 1,
-  },
-  miniMapWrapper: {
-    height: 190,
-    borderRadius: RADIUS.md,
-    overflow: 'hidden',
-    borderWidth: 1,
-    borderColor: COLORS.border,
     marginTop: SPACING.xs,
-  },
-  miniMap: {
-    flex: 1,
-  },
-  coordsText: {
-    fontSize: FONT_SIZES.xs,
-    fontWeight: '600',
-    color: COLORS.textSecondary,
-    marginTop: SPACING.xs,
-    textAlign: 'center',
-  },
-  photoPreviewBox: {
-    marginTop: SPACING.sm,
-    gap: SPACING.xs,
-  },
-  photoPreview: {
-    width: '100%',
-    height: 180,
-    borderRadius: RADIUS.md,
-  },
-  removePhotoButton: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 4,
-    paddingVertical: SPACING.xs,
-  },
-  removePhotoText: {
-    fontSize: FONT_SIZES.xs,
-    fontWeight: '700',
-    color: COLORS.danger,
   },
   submitErrorBanner: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: SPACING.sm,
     backgroundColor: COLORS.dangerBg,
-    borderRadius: RADIUS.md,
+    borderRadius: RADIUS.sm,
     padding: SPACING.md,
     borderWidth: 1,
     borderColor: COLORS.danger,
@@ -1040,45 +1401,104 @@ const styles = StyleSheet.create({
   submitErrorText: {
     flex: 1,
     fontSize: FONT_SIZES.sm,
-    fontWeight: '600',
+    fontWeight: FONT_WEIGHTS.detail,
     color: COLORS.danger,
   },
-  formButtonsRow: {
-    flexDirection: 'row',
-    gap: SPACING.sm,
-  },
-  cancelButton: {
-    flex: 1,
+  bottomBar: {
     flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'center',
-    gap: 6,
+    gap: SPACING.sm,
+    paddingHorizontal: SPACING.md,
+    paddingTop: SPACING.sm,
     backgroundColor: COLORS.surface,
-    borderWidth: 1.5,
+    borderTopWidth: 1,
+    borderTopColor: COLORS.border,
+  },
+  cancelBottomButton: {
+    flex: 1,
+    height: SIZES.bottomPillHeight - 4,
+    borderRadius: RADIUS.sm,
+    backgroundColor: COLORS.background,
+    borderWidth: 1,
     borderColor: COLORS.border,
-    minHeight: 54,
-    borderRadius: RADIUS.md,
-    paddingHorizontal: SPACING.md,
+    justifyContent: 'center',
+    alignItems: 'center',
   },
-  cancelButtonText: {
+  cancelBottomButtonText: {
     fontSize: FONT_SIZES.md,
-    fontWeight: '700',
-    color: COLORS.textSecondary,
+    fontWeight: FONT_WEIGHTS.bold,
+    color: COLORS.text,
   },
-  submitButton: {
-    flex: 2,
+  saveBottomButton: {
+    flex: 1,
+    height: SIZES.bottomPillHeight - 4,
+    borderRadius: RADIUS.sm,
+    backgroundColor: COLORS.primary,
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  saveBottomButtonText: {
+    fontSize: FONT_SIZES.md,
+    fontWeight: FONT_WEIGHTS.bold,
+    color: COLORS.onPrimary,
+  },
+  fullMapContainer: {
+    flex: 1,
+    backgroundColor: COLORS.background,
+  },
+  fullMap: {
+    flex: 1,
+  },
+  fullMapTopBar: {
+    position: 'absolute',
+    left: SPACING.md,
+    right: SPACING.md,
     flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'center',
     gap: SPACING.sm,
-    backgroundColor: COLORS.primary,
-    minHeight: 54,
-    borderRadius: RADIUS.md,
-    paddingHorizontal: SPACING.md,
   },
-  submitButtonText: {
-    fontSize: FONT_SIZES.md,
-    fontWeight: '700',
-    color: COLORS.onPrimary,
+  fullMapCircleBtn: {
+    width: SIZES.headerCircleButton,
+    height: SIZES.headerCircleButton,
+    borderRadius: RADIUS.full,
+    backgroundColor: COLORS.surface,
+    borderWidth: 1,
+    borderColor: COLORS.border,
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  fullMapHintPill: {
+    backgroundColor: COLORS.surface,
+    paddingHorizontal: SPACING.md,
+    paddingVertical: SPACING.sm,
+    borderRadius: RADIUS.full,
+    borderWidth: 1,
+    borderColor: COLORS.border,
+  },
+  fullMapHintText: {
+    fontSize: FONT_SIZES.xs,
+    fontWeight: FONT_WEIGHTS.detail,
+    color: COLORS.text,
+  },
+  fullMapMyLocationBtn: {
+    position: 'absolute',
+    right: SPACING.md,
+    width: SIZES.filterChipHeight,
+    height: SIZES.filterChipHeight,
+    borderRadius: RADIUS.full,
+    justifyContent: 'center',
+    alignItems: 'center',
+    borderWidth: 1.5,
+    borderColor: COLORS.primary,
+  },
+  fullMapMyLocationIdle: {
+    backgroundColor: COLORS.surface,
+  },
+  fullMapBottomBar: {
+    paddingHorizontal: SPACING.md,
+    paddingTop: SPACING.sm,
+    backgroundColor: COLORS.surface,
+    borderTopWidth: 1,
+    borderTopColor: COLORS.border,
   },
 });

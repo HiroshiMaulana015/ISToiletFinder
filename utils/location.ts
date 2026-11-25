@@ -1,3 +1,5 @@
+import { Alert, Linking, Platform } from 'react-native';
+
 export interface UserCoordinates {
   latitude: number;
   longitude: number;
@@ -37,4 +39,32 @@ export function formatDistance(distanceKm: number): string {
     return `${meters} m`;
   }
   return `${distanceKm.toFixed(1)} km`;
+}
+
+// Launches the device's native maps application pointed at the toilet's coordinates.
+export async function openToiletDirections(
+  latitude: number,
+  longitude: number,
+  name: string
+): Promise<void> {
+  const encodedLabel = encodeURIComponent(name);
+
+  const nativeUrl = Platform.select({
+    ios: `maps:0,0?q=${encodedLabel}@${latitude},${longitude}`,
+    android: `geo:0,0?q=${latitude},${longitude}(${encodedLabel})`,
+  });
+  const webFallbackUrl = `https://www.google.com/maps/dir/?api=1&destination=${latitude},${longitude}`;
+
+  try {
+    if (nativeUrl && (await Linking.canOpenURL(nativeUrl))) {
+      await Linking.openURL(nativeUrl);
+    } else {
+      await Linking.openURL(webFallbackUrl);
+    }
+  } catch {
+    Alert.alert(
+      'Could Not Open Maps',
+      'Unable to launch the maps application on your device.'
+    );
+  }
 }

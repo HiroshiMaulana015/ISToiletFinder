@@ -7,45 +7,51 @@ import {
   TouchableOpacity,
   TextInput,
   Image,
-  Linking,
-  Platform,
   Alert,
 } from 'react-native';
-import { useLocalSearchParams, useRouter } from 'expo-router';
-import { Ionicons } from '@expo/vector-icons';
+import MapView, { Marker } from 'react-native-maps';
+import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { FontAwesome, Ionicons } from '@expo/vector-icons';
 import {
   COLORS,
   FONT_SIZES,
+  FONT_WEIGHTS,
   ICONS,
+  ISTANBUL_INITIAL_REGION,
   RADIUS,
+  SIZES,
   SPACING,
+  WHEELCHAIR_ICON,
   getIconName,
 } from '../../constants/theme';
 import { useAppContext } from '../../context/AppContext';
-import { VerifiedBadge } from '../../components/VerifiedBadge';
 import { StarRating } from '../../components/StarRating';
 import { formatOpeningHours, isToiletOpenNow } from '../../utils/openingHours';
 import {
-  MIN_CONFIRMATIONS_FOR_VERIFIED,
-  MIN_RATINGS_FOR_VERIFIED,
-} from '../../utils/trust';
+  calculateDistanceKm,
+  formatDistance,
+  openToiletDirections,
+} from '../../utils/location';
 import { PaymentMethod } from '../../types';
 
 const PAYMENT_LABELS: Record<PaymentMethod, string> = {
   istanbulkart: 'Istanbulkart',
-  bankcard: 'Bank / Credit Card',
-  cash: 'Cash (TRY)',
+  bankcard: 'Card',
+  cash: 'Cash',
 };
 
 export default function ToiletDetailScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const router = useRouter();
+  const insets = useSafeAreaInsets();
   const {
     toilets,
     reviews,
     confirmations,
     users,
     currentUser,
+    userLocation,
     confirmToilet,
     saveReview,
   } = useAppContext();
@@ -61,8 +67,7 @@ export default function ToiletDetailScreen() {
   );
 
   const existingUserReview = useMemo(
-    () =>
-      toiletReviews.find((r) => r.userId === currentUser.id) ?? null,
+    () => toiletReviews.find((r) => r.userId === currentUser.id) ?? null,
     [toiletReviews, currentUser.id]
   );
 
@@ -74,27 +79,31 @@ export default function ToiletDetailScreen() {
     [confirmations, id, currentUser.id]
   );
 
-  const [isRatingFormVisible, setIsRatingFormVisible] =
-    useState<boolean>(false);
   const [selectedStars, setSelectedStars] = useState<number>(
-    existingUserReview?.rating ?? 5
+    existingUserReview?.rating ?? 0
   );
   const [commentText, setCommentText] = useState<string>(
     existingUserReview?.comment ?? ''
   );
 
-  // Sync rating form inputs if the user already has a saved review
   useEffect(() => {
     if (existingUserReview) {
       setSelectedStars(existingUserReview.rating);
       setCommentText(existingUserReview.comment ?? '');
+    } else {
+      setSelectedStars(0);
+      setCommentText('');
     }
   }, [existingUserReview]);
 
   if (!toilet) {
     return (
       <View style={styles.centered}>
-        <Ionicons name={ICONS.warning.outline} size={48} color={COLORS.danger} />
+        <Ionicons
+          name={ICONS.warning.outline}
+          size={SIZES.headerCircleButton}
+          color={COLORS.danger}
+        />
         <Text style={styles.notFoundTitle}>Toilet Not Found</Text>
         <Text style={styles.notFoundSubtitle}>
           We could not find a toilet with ID &quot;{id}&quot; in the local database.
@@ -103,10 +112,33 @@ export default function ToiletDetailScreen() {
     );
   }
 
+  const referenceCoords = userLocation ?? {
+    latitude: ISTANBUL_INITIAL_REGION.latitude,
+    longitude: ISTANBUL_INITIAL_REGION.longitude,
+  };
+  const distanceKm = calculateDistanceKm(
+    referenceCoords.latitude,
+    referenceCoords.longitude,
+    toilet.latitude,
+    toilet.longitude
+  );
+
+  const isVerified = toilet.trust.isVerified;
   const isOpen = isToiletOpenNow(toilet.openingHours);
   const hoursLabel = formatOpeningHours(toilet.openingHours);
 
-  const handleConfirmExists = async () => {
+  const paymentSummary = toilet.isFree
+    ? 'Public free entry'
+    : toilet.paymentMethods.length > 0
+      ? toilet.paymentMethods.map((m) => PAYMENT_LABELS[m]).join(' · ')
+      : 'Paid entry';
+
+  const nonAccessibleTypes: string[] = [];
+  if (toilet.types.sit) nonAccessibleTypes.push('Sit');
+  if (toilet.types.squat) nonAccessibleTypes.push('Squat');
+  if (toilet.types.urinal) nonAccessibleTypes.push('Urinal');
+
+  const handleConfirmExists = () => {
     if (hasUserConfirmed) {
       Alert.alert(
         'Already Confirmed',
@@ -115,21 +147,28 @@ export default function ToiletDetailScreen() {
       return;
     }
 
-    await confirmToilet(toilet.id);
     Alert.alert(
-      'Thank You!',
-      'Your confirmation has been saved and helps verify this toilet for other users.'
+      'Confirm Toilet',
+      'Do you want to confirm that the toilet is exist?',
+      [
+        { text: 'Cancel', style: 'cancel' },
+        {
+          text: 'Yes, its exist',
+          onPress: async () => {
+            await confirmToilet(toilet.id);
+          },
+        },
+      ]
     );
   };
 
   const handleSaveRating = async () => {
     if (selectedStars < 1 || selectedStars > 5) {
-      Alert.alert('Invalid Rating', 'Please select between 1 and 5 stars.');
+      Alert.alert('Select a Rating', 'Please tap between 1 and 5 stars before saving.');
       return;
     }
 
     await saveReview(toilet.id, selectedStars, commentText);
-    setIsRatingFormVisible(false);
     Alert.alert(
       existingUserReview ? 'Rating Updated' : 'Rating Saved',
       'Your review has been saved to the local SQLite database.'
@@ -137,27 +176,7 @@ export default function ToiletDetailScreen() {
   };
 
   const handleOpenDirections = async () => {
-    const { latitude, longitude, name } = toilet;
-    const encodedLabel = encodeURIComponent(name);
-
-    const nativeUrl = Platform.select({
-      ios: `maps:0,0?q=${encodedLabel}@${latitude},${longitude}`,
-      android: `geo:0,0?q=${latitude},${longitude}(${encodedLabel})`,
-    });
-    const webFallbackUrl = `https://www.google.com/maps/dir/?api=1&destination=${latitude},${longitude}`;
-
-    try {
-      if (nativeUrl && (await Linking.canOpenURL(nativeUrl))) {
-        await Linking.openURL(nativeUrl);
-      } else {
-        await Linking.openURL(webFallbackUrl);
-      }
-    } catch {
-      Alert.alert(
-        'Could Not Open Maps',
-        'Unable to launch the maps application on your device.'
-      );
-    }
+    await openToiletDirections(toilet.latitude, toilet.longitude, toilet.name);
   };
 
   const handleSuggestUpdate = () => {
@@ -167,254 +186,283 @@ export default function ToiletDetailScreen() {
     });
   };
 
-  const toiletTypeItems = [
-    { key: 'sit', label: 'Western (Sit)', enabled: toilet.types.sit },
-    { key: 'squat', label: 'Alaturka (Squat)', enabled: toilet.types.squat },
-    { key: 'urinal', label: 'Urinal', enabled: toilet.types.urinal },
-    {
-      key: 'accessible',
-      label: 'Wheelchair Accessible',
-      enabled: toilet.types.accessible,
-    },
-  ];
-
   return (
-    <ScrollView
-      style={styles.container}
-      contentContainerStyle={styles.content}
-      keyboardShouldPersistTaps="handled"
-    >
-      {/* Photo or Missing Photo Edge Case Placeholder */}
-      {toilet.photoUri ? (
-        <Image
-          source={{ uri: toilet.photoUri }}
-          style={styles.photo}
-          resizeMode="cover"
-        />
-      ) : (
-        <View style={styles.missingPhotoBox}>
-          <Ionicons
-            name={ICONS.image.outline}
-            size={40}
-            color={COLORS.inactive}
-          />
-          <Text style={styles.missingPhotoTitle}>No Photo Available Yet</Text>
-          <Text style={styles.missingPhotoSubtitle}>
-            No photo has been added for this toilet. Tap &quot;Suggest an update&quot; below to attach one.
-          </Text>
-        </View>
-      )}
+    <View style={styles.screenContainer}>
+      <Stack.Screen options={{ headerShown: false }} />
 
-      {/* Main Title, Badge & Trust Summary Card */}
-      <View style={styles.card}>
-        <View style={styles.headerRow}>
-          <Text style={styles.title}>{toilet.name}</Text>
-          <VerifiedBadge trust={toilet.trust} />
-        </View>
-
-        {toilet.address ? (
-          <View style={styles.addressRow}>
-            <Ionicons
-              name={ICONS.pin.outline}
-              size={16}
-              color={COLORS.textSecondary}
+      <ScrollView
+        style={styles.scrollView}
+        contentContainerStyle={styles.scrollContent}
+        keyboardShouldPersistTaps="handled"
+      >
+        {/* Top Hero Image / Placeholder with Floating Buttons & Mini-Map */}
+        <View style={styles.heroContainer}>
+          {toilet.photoUri ? (
+            <Image
+              source={{ uri: toilet.photoUri }}
+              style={styles.heroImage}
+              resizeMode="cover"
             />
-            <Text style={styles.address}>{toilet.address}</Text>
-          </View>
-        ) : null}
-
-        {/* Trust System Breakdown */}
-        <View style={styles.trustBox}>
-          <View style={styles.trustStatsRow}>
-            <View style={styles.trustStat}>
-              <StarRating rating={toilet.trust.averageRating} size={18} />
-              <Text style={styles.trustStatValue}>
-                {toilet.trust.ratingCount > 0
-                  ? `${toilet.trust.averageRating.toFixed(1)} / 5 (${toilet.trust.ratingCount} ratings)`
-                  : 'No ratings yet'}
-              </Text>
-            </View>
-
-            <View style={styles.trustStat}>
+          ) : (
+            <View style={styles.heroPlaceholder}>
               <Ionicons
-                name={getIconName(
-                  ICONS.confirm,
-                  toilet.trust.confirmationCount >=
-                    MIN_CONFIRMATIONS_FOR_VERIFIED
-                )}
-                size={18}
-                color={
-                  toilet.trust.confirmationCount >=
-                  MIN_CONFIRMATIONS_FOR_VERIFIED
-                    ? COLORS.verified
-                    : COLORS.unverified
-                }
+                name={ICONS.image.outline}
+                size={SIZES.headerCircleButton}
+                color={COLORS.inactive}
               />
-              <Text style={styles.trustStatValue}>
-                {toilet.trust.confirmationCount} user confirmations
+              <Text style={styles.heroPlaceholderTitle}>
+                No Photo Available Yet
+              </Text>
+              <Text style={styles.heroPlaceholderSubtitle}>
+                Tap the edit icon above or &quot;Suggest an update&quot; to attach a photo
               </Text>
             </View>
-          </View>
+          )}
 
-          <Text style={styles.trustRuleText}>
-            {toilet.trust.isVerified
-              ? `Verified community toilet (meets ≥ ${MIN_CONFIRMATIONS_FOR_VERIFIED} confirmations and ≥ ${MIN_RATINGS_FOR_VERIFIED} ratings).`
-              : `Unverified: needs at least ${MIN_CONFIRMATIONS_FOR_VERIFIED} confirmations (currently ${toilet.trust.confirmationCount}) and ${MIN_RATINGS_FOR_VERIFIED} ratings (currently ${toilet.trust.ratingCount}).`}
-          </Text>
-        </View>
-
-        {/* Action Buttons */}
-        <View style={styles.actionsGrid}>
-          {/* 1. Confirm this toilet exists */}
-          <TouchableOpacity
+          {/* Floating Top Header Buttons (Back on left, Actions on right) */}
+          <View
             style={[
-              styles.actionButton,
-              hasUserConfirmed
-                ? styles.actionButtonFilled
-                : styles.actionButtonOutline,
+              styles.floatingHeaderRow,
+              { top: Math.max(insets.top, SPACING.md) },
             ]}
-            onPress={handleConfirmExists}
-            activeOpacity={0.85}
           >
-            <Ionicons
-              name={getIconName(ICONS.confirm, hasUserConfirmed)}
-              size={20}
-              color={hasUserConfirmed ? COLORS.onPrimary : COLORS.primary}
-            />
-            <Text
-              style={[
-                styles.actionButtonText,
-                {
-                  color: hasUserConfirmed ? COLORS.onPrimary : COLORS.primary,
-                },
-              ]}
-            >
-              {hasUserConfirmed
-                ? 'You confirmed this toilet exists'
-                : 'Confirm this toilet exists'}
-            </Text>
-          </TouchableOpacity>
-
-          {/* 2. Rate / Edit Rating */}
-          <TouchableOpacity
-            style={[
-              styles.actionButton,
-              isRatingFormVisible || existingUserReview
-                ? styles.actionButtonFilled
-                : styles.actionButtonOutline,
-            ]}
-            onPress={() => setIsRatingFormVisible((prev) => !prev)}
-            activeOpacity={0.85}
-          >
-            <Ionicons
-              name={getIconName(
-                ICONS.star,
-                isRatingFormVisible || Boolean(existingUserReview)
-              )}
-              size={20}
-              color={
-                isRatingFormVisible || existingUserReview
-                  ? COLORS.onPrimary
-                  : COLORS.primary
-              }
-            />
-            <Text
-              style={[
-                styles.actionButtonText,
-                {
-                  color:
-                    isRatingFormVisible || existingUserReview
-                      ? COLORS.onPrimary
-                      : COLORS.primary,
-                },
-              ]}
-            >
-              {existingUserReview
-                ? `Edit Your Rating (${existingUserReview.rating}★)`
-                : 'Rate This Toilet'}
-            </Text>
-          </TouchableOpacity>
-
-          <View style={styles.secondaryActionsRow}>
-            {/* 3. Open directions */}
             <TouchableOpacity
-              style={[styles.halfButton, styles.actionButtonFilled]}
-              onPress={handleOpenDirections}
+              style={styles.headerCircleBtn}
+              onPress={() => router.back()}
+              accessibilityLabel="Go back"
               activeOpacity={0.85}
             >
               <Ionicons
-                name={ICONS.location.filled}
-                size={18}
-                color={COLORS.onPrimary}
+                name={ICONS.back.outline}
+                size={SIZES.cardTrustIcon}
+                color={COLORS.text}
               />
-              <Text
-                style={[styles.actionButtonText, { color: COLORS.onPrimary }]}
-              >
-                Open directions
-              </Text>
             </TouchableOpacity>
 
-            {/* 4. Suggest an update */}
-            <TouchableOpacity
-              style={[styles.halfButton, styles.actionButtonOutline]}
-              onPress={handleSuggestUpdate}
-              activeOpacity={0.85}
-            >
-              <Ionicons
-                name={ICONS.edit.outline}
-                size={18}
-                color={COLORS.primary}
-              />
-              <Text
-                style={[styles.actionButtonText, { color: COLORS.primary }]}
+            <View style={styles.headerRightGroup}>
+              <TouchableOpacity
+                style={[
+                  styles.headerCircleBtn,
+                  hasUserConfirmed ? styles.headerCircleBtnActive : null,
+                ]}
+                onPress={handleConfirmExists}
+                accessibilityLabel="Confirm this toilet exists"
+                activeOpacity={0.85}
               >
-                Suggest an update
-              </Text>
-            </TouchableOpacity>
+                <Ionicons
+                  name={getIconName(ICONS.confirm, hasUserConfirmed)}
+                  size={SIZES.cardTrustIcon}
+                  color={hasUserConfirmed ? COLORS.onPrimary : COLORS.text}
+                />
+              </TouchableOpacity>
+
+              <TouchableOpacity
+                style={styles.headerCircleBtn}
+                onPress={handleSuggestUpdate}
+                accessibilityLabel="Suggest an update"
+                activeOpacity={0.85}
+              >
+                <Ionicons
+                  name={ICONS.edit.outline}
+                  size={SIZES.cardTrustIcon}
+                  color={COLORS.text}
+                />
+              </TouchableOpacity>
+            </View>
           </View>
+
+          {/* Bottom-Right Mini-Map Thumbnail */}
+          <TouchableOpacity
+            style={styles.miniMapCard}
+            onPress={handleOpenDirections}
+            activeOpacity={0.9}
+          >
+            <MapView
+              style={styles.miniMap}
+              pointerEvents="none"
+              initialRegion={{
+                latitude: toilet.latitude,
+                longitude: toilet.longitude,
+                latitudeDelta: 0.008,
+                longitudeDelta: 0.008,
+              }}
+            >
+              <Marker
+                coordinate={{
+                  latitude: toilet.latitude,
+                  longitude: toilet.longitude,
+                }}
+                pinColor={isVerified ? COLORS.verified : COLORS.unverified}
+              />
+            </MapView>
+          </TouchableOpacity>
         </View>
-      </View>
 
-      {/* Expandable Rate / Edit Review Form */}
-      {isRatingFormVisible ? (
-        <View style={styles.card}>
-          <Text style={styles.sectionTitle}>
-            {existingUserReview
-              ? 'Update Your Rating'
-              : 'Rate This Public Toilet'}
-          </Text>
-          <Text style={styles.ratingHint}>
-            Tap a star from 1 to 5 (one rating per user; you can update it anytime):
+        {/* Overlapping Rounded White Content Sheet */}
+        <View style={styles.sheetContainer}>
+          {/* Title with inline Verified Check right beside the title text */}
+          <Text style={styles.titleText}>
+            {toilet.name}
+            {isVerified ? (
+              <>
+                {' '}
+                <Ionicons
+                  name={ICONS.confirm.filled}
+                  size={SIZES.mapButtonIcon}
+                  color={COLORS.verified}
+                  accessibilityLabel="Verified"
+                />
+              </>
+            ) : null}
           </Text>
 
-          <View style={styles.interactiveStarWrapper}>
+          {/* Toilet Address */}
+          {toilet.address ? (
+            <Text style={styles.addressText}>{toilet.address}</Text>
+          ) : null}
+
+          {/* 5-Star Average Rating Visualization under the address */}
+          <View style={styles.ratingUnderAddressRow}>
             <StarRating
-              rating={selectedStars}
-              size={34}
-              interactive
-              onSelectRating={setSelectedStars}
+              rating={toilet.trust.averageRating}
+              size={SIZES.detailIcon}
             />
-            <Text style={styles.selectedStarsLabel}>{selectedStars} / 5</Text>
+            <Text style={styles.ratingUnderAddressText}>
+              {toilet.trust.ratingCount > 0
+                ? `${toilet.trust.averageRating.toFixed(1)} (${toilet.trust.ratingCount})`
+                : 'No ratings yet'}
+            </Text>
           </View>
 
-          <TextInput
-            style={styles.commentInput}
-            placeholder="Optional comment (cleanliness, soap/paper, accessibility)..."
-            placeholderTextColor={COLORS.textMuted}
-            value={commentText}
-            onChangeText={setCommentText}
-            multiline
-            numberOfLines={3}
-          />
+          <View style={styles.divider} />
 
-          <View style={styles.ratingButtonsRow}>
-            <TouchableOpacity
-              style={styles.cancelRatingButton}
-              onPress={() => setIsRatingFormVisible(false)}
-              activeOpacity={0.8}
-            >
-              <Text style={styles.cancelRatingText}>Cancel</Text>
-            </TouchableOpacity>
+          {/* 1 Unified Card with the 4 Stacked Detail Sections */}
+          <View style={styles.unifiedDetailCard}>
+            {/* 1. Entry Fee & Payment Methods */}
+            <View style={styles.detailSectionItem}>
+              <Text style={styles.cardCategoryLabel}>Entry Fee & Payment</Text>
+              <Text style={styles.cardMainValue}>{paymentSummary}</Text>
+              <View style={styles.cardPriceBadge}>
+                <Text style={styles.cardPriceBadgeText}>
+                  {toilet.isFree ? 'Free' : `₺${toilet.price}`}
+                </Text>
+              </View>
+            </View>
+
+            <View style={styles.cardInnerDivider} />
+
+            {/* 2. Opening Hours & Live Status */}
+            <View style={styles.detailSectionItem}>
+              <Text style={styles.cardCategoryLabel}>Opening Hours</Text>
+              <Text
+                style={[
+                  styles.cardMainValue,
+                  toilet.openingHours.is24Hours
+                    ? { color: COLORS.verified }
+                    : null,
+                ]}
+              >
+                {hoursLabel}
+              </Text>
+              {!toilet.openingHours.is24Hours ? (
+                <Text
+                  style={[
+                    styles.openStatusDownText,
+                    { color: isOpen ? COLORS.verified : COLORS.danger },
+                  ]}
+                >
+                  {isOpen ? 'Open now' : 'Closed'}
+                </Text>
+              ) : null}
+            </View>
+
+            <View style={styles.cardInnerDivider} />
+
+            {/* 3. Toilet Types & Wheelchair Icon */}
+            <View style={styles.detailSectionItem}>
+              <Text style={styles.cardCategoryLabel}>Toilet Types</Text>
+              <View style={styles.typesValueInlineRow}>
+                {nonAccessibleTypes.length > 0 ? (
+                  <Text style={styles.cardMainValue}>
+                    {nonAccessibleTypes.join(' · ')}
+                    {toilet.types.accessible ? ' · ' : ''}
+                  </Text>
+                ) : null}
+                {toilet.types.accessible ? (
+                  <FontAwesome
+                    name={WHEELCHAIR_ICON}
+                    size={SIZES.detailIcon}
+                    color={COLORS.text}
+                    accessibilityLabel="Accessible"
+                    accessible
+                  />
+                ) : null}
+              </View>
+            </View>
+
+            <View style={styles.cardInnerDivider} />
+
+            {/* 4. Distance */}
+            <View style={styles.detailSectionItem}>
+              <Text style={styles.cardCategoryLabel}>Distance</Text>
+              <Text style={styles.cardMainValue}>
+                {formatDistance(distanceKm)} from your location
+              </Text>
+            </View>
+
+            <View style={styles.cardInnerDivider} />
+
+            {/* 5. Description & Suggest an Update Button */}
+            <View style={styles.detailSectionItem}>
+              <Text style={styles.cardCategoryLabel}>Description</Text>
+              <Text style={styles.descriptionParagraph}>
+                {toilet.description
+                  ? toilet.description
+                  : 'Public toilet in Istanbul. Help keep this information accurate by suggesting an update.'}
+              </Text>
+
+              <TouchableOpacity
+                style={styles.suggestUpdateButton}
+                onPress={handleSuggestUpdate}
+                activeOpacity={0.85}
+              >
+                <Ionicons
+                  name={ICONS.edit.outline}
+                  size={SIZES.detailIcon}
+                  color={COLORS.primary}
+                />
+                <Text style={styles.suggestUpdateButtonText}>
+                  Suggest an update
+                </Text>
+              </TouchableOpacity>
+            </View>
+          </View>
+
+          {/* Always-visible Rating Card */}
+          <View style={styles.ratingFormBox}>
+            <Text style={styles.sectionTitle}>Rate this toilet</Text>
+
+            <View style={styles.interactiveStarWrapper}>
+              <StarRating
+                rating={selectedStars}
+                size={SIZES.mapCircleButton}
+                interactive
+                onSelectRating={setSelectedStars}
+              />
+              <Text style={styles.selectedStarsLabel}>
+                {selectedStars} / 5
+              </Text>
+            </View>
+
+            <TextInput
+              style={styles.commentInput}
+              placeholder="Optional comment (cleanliness, soap/paper, accessibility)..."
+              placeholderTextColor={COLORS.textMuted}
+              value={commentText}
+              onChangeText={setCommentText}
+              multiline
+              numberOfLines={3}
+            />
 
             <TouchableOpacity
               style={styles.submitRatingButton}
@@ -426,146 +474,91 @@ export default function ToiletDetailScreen() {
               </Text>
             </TouchableOpacity>
           </View>
-        </View>
-      ) : null}
 
-      {/* Complete Facility Details Card */}
-      <View style={styles.card}>
-        <Text style={styles.sectionTitle}>Facility Information</Text>
+          <View style={styles.divider} />
 
-        <View style={styles.detailRow}>
-          <Text style={styles.detailLabel}>Entry Fee</Text>
-          <Text
-            style={[
-              styles.detailValue,
-              {
-                color: toilet.isFree ? COLORS.verified : COLORS.primary,
-                fontWeight: '700',
-              },
-            ]}
-          >
-            {toilet.isFree ? 'Free' : `${toilet.price} TRY`}
+          {/* Community Reviews Section */}
+          <Text style={styles.sectionTitle}>
+            Reviews ({toiletReviews.length})
           </Text>
-        </View>
 
-        <View style={styles.detailRow}>
-          <Text style={styles.detailLabel}>Payment Methods</Text>
-          <Text style={styles.detailValue}>
-            {toilet.isFree
-              ? 'No payment needed'
-              : toilet.paymentMethods.length > 0
-                ? toilet.paymentMethods
-                    .map((method) => PAYMENT_LABELS[method])
-                    .join(', ')
-                : 'Not specified'}
-          </Text>
-        </View>
-
-        <View style={styles.detailRow}>
-          <Text style={styles.detailLabel}>Opening Hours</Text>
-          <View style={styles.hoursValueRow}>
-            <View
-              style={[
-                styles.openStatusDot,
-                {
-                  backgroundColor: isOpen ? COLORS.verified : COLORS.danger,
-                },
-              ]}
-            />
-            <Text style={styles.detailValue}>
-              {isOpen ? 'Open Now' : 'Closed'} ({hoursLabel})
+          {toiletReviews.length === 0 ? (
+            <Text style={styles.emptyReviewsText}>
+              No reviews yet. Tap &quot;Rate&quot; below to share your experience!
             </Text>
-          </View>
-        </View>
+          ) : (
+            toiletReviews.map((rev) => {
+              const author =
+                users.find((u) => u.id === rev.userId)?.displayName ??
+                'Community User';
+              const isCurrentUser = rev.userId === currentUser.id;
 
-        {toilet.description ? (
-          <View style={styles.descriptionBlock}>
-            <Text style={styles.detailLabel}>Description & Notes</Text>
-            <Text style={styles.descriptionText}>{toilet.description}</Text>
-          </View>
-        ) : null}
-
-        <Text style={[styles.detailLabel, { marginTop: SPACING.sm }]}>
-          Available Toilet Types
-        </Text>
-        <View style={styles.typesGrid}>
-          {toiletTypeItems.map((typeItem) => (
-            <View
-              key={typeItem.key}
-              style={[
-                styles.typeChip,
-                typeItem.enabled
-                  ? styles.typeChipEnabled
-                  : styles.typeChipDisabled,
-              ]}
-            >
-              <Ionicons
-                name={getIconName(ICONS.checkbox, typeItem.enabled)}
-                size={18}
-                color={typeItem.enabled ? COLORS.primary : COLORS.inactive}
-              />
-              <Text
-                style={[
-                  styles.typeChipText,
-                  {
-                    color: typeItem.enabled
-                      ? COLORS.text
-                      : COLORS.textMuted,
-                  },
-                ]}
-              >
-                {typeItem.label}
-              </Text>
-            </View>
-          ))}
-        </View>
-      </View>
-
-      {/* Reviews Card */}
-      <View style={styles.card}>
-        <Text style={styles.sectionTitle}>
-          User Reviews ({toiletReviews.length})
-        </Text>
-
-        {toiletReviews.length === 0 ? (
-          <Text style={styles.emptyReviewsText}>
-            No reviews yet. Be the first to rate this toilet!
-          </Text>
-        ) : (
-          toiletReviews.map((rev) => {
-            const author =
-              users.find((u) => u.id === rev.userId)?.displayName ??
-              'Community User';
-            const isCurrentUser = rev.userId === currentUser.id;
-
-            return (
-              <View key={rev.id} style={styles.reviewItem}>
-                <View style={styles.reviewHeaderRow}>
-                  <Text style={styles.reviewAuthor}>
-                    {author} {isCurrentUser ? '(You)' : ''}
-                  </Text>
-                  <StarRating rating={rev.rating} size={14} />
+              return (
+                <View key={rev.id} style={styles.reviewItem}>
+                  <View style={styles.reviewHeaderRow}>
+                    <Text style={styles.reviewAuthor}>
+                      {author} {isCurrentUser ? '(You)' : ''}
+                    </Text>
+                    <StarRating rating={rev.rating} size={SIZES.filterChipIcon} />
+                  </View>
+                  {rev.comment ? (
+                    <Text style={styles.reviewComment}>{rev.comment}</Text>
+                  ) : null}
                 </View>
-                {rev.comment ? (
-                  <Text style={styles.reviewComment}>{rev.comment}</Text>
-                ) : null}
-              </View>
-            );
-          })
-        )}
+              );
+            })
+          )}
+        </View>
+      </ScrollView>
+
+      {/* Fixed Bottom Action Bar (Confirm Toilet in grey & Directions in blue) */}
+      <View
+        style={[
+          styles.bottomBar,
+          { paddingBottom: Math.max(insets.bottom, SPACING.md) },
+        ]}
+      >
+        <TouchableOpacity
+          style={styles.confirmGreyBottomButton}
+          onPress={handleConfirmExists}
+          activeOpacity={0.85}
+        >
+          <Ionicons
+            name={getIconName(ICONS.confirm, hasUserConfirmed)}
+            size={SIZES.detailIcon}
+            color={hasUserConfirmed ? COLORS.verified : COLORS.text}
+          />
+          <Text style={styles.confirmGreyBottomButtonText}>
+            {hasUserConfirmed ? 'Confirmed exists' : 'Confirm toilet'}
+          </Text>
+        </TouchableOpacity>
+
+        <TouchableOpacity
+          style={styles.directionsBlueBottomButton}
+          onPress={handleOpenDirections}
+          activeOpacity={0.85}
+        >
+          <Ionicons
+            name={ICONS.location.filled}
+            size={SIZES.detailIcon}
+            color={COLORS.onPrimary}
+          />
+          <Text style={styles.directionsBlueBottomButtonText}>Directions</Text>
+        </TouchableOpacity>
       </View>
-    </ScrollView>
+    </View>
   );
 }
 
 const styles = StyleSheet.create({
-  container: {
+  screenContainer: {
     flex: 1,
-    backgroundColor: COLORS.background,
+    backgroundColor: COLORS.surface,
   },
-  content: {
-    padding: SPACING.md,
-    gap: SPACING.md,
+  scrollView: {
+    flex: 1,
+  },
+  scrollContent: {
     paddingBottom: SPACING.xl,
   },
   centered: {
@@ -577,7 +570,7 @@ const styles = StyleSheet.create({
   },
   notFoundTitle: {
     fontSize: FONT_SIZES.xl,
-    fontWeight: '700',
+    fontWeight: FONT_WEIGHTS.bold,
     color: COLORS.text,
     marginTop: SPACING.sm,
     marginBottom: SPACING.xs,
@@ -587,144 +580,199 @@ const styles = StyleSheet.create({
     color: COLORS.textSecondary,
     textAlign: 'center',
   },
-  photo: {
+  heroContainer: {
     width: '100%',
-    height: 210,
-    borderRadius: RADIUS.lg,
-    backgroundColor: COLORS.border,
+    height: SIZES.heroHeight,
+    backgroundColor: COLORS.primaryLight,
+    position: 'relative',
   },
-  missingPhotoBox: {
-    backgroundColor: COLORS.surface,
-    borderRadius: RADIUS.lg,
-    padding: SPACING.lg,
+  heroImage: {
+    width: '100%',
+    height: '100%',
+  },
+  heroPlaceholder: {
+    flex: 1,
+    justifyContent: 'center',
     alignItems: 'center',
-    borderWidth: 1,
-    borderStyle: 'dashed',
-    borderColor: COLORS.border,
+    paddingHorizontal: SPACING.xl,
+    backgroundColor: COLORS.primaryLight,
   },
-  missingPhotoTitle: {
+  heroPlaceholderTitle: {
     fontSize: FONT_SIZES.md,
-    fontWeight: '700',
+    fontWeight: FONT_WEIGHTS.bold,
     color: COLORS.textSecondary,
     marginTop: SPACING.xs,
   },
-  missingPhotoSubtitle: {
+  heroPlaceholderSubtitle: {
     fontSize: FONT_SIZES.xs,
     color: COLORS.textMuted,
     textAlign: 'center',
-    marginTop: 4,
-    lineHeight: 18,
+    marginTop: SPACING.xs,
   },
-  card: {
+  floatingHeaderRow: {
+    position: 'absolute',
+    left: SPACING.md,
+    right: SPACING.md,
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+  },
+  headerRightGroup: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: SPACING.sm,
+  },
+  headerCircleBtn: {
+    width: SIZES.headerCircleButton,
+    height: SIZES.headerCircleButton,
+    borderRadius: RADIUS.full,
     backgroundColor: COLORS.surface,
-    borderRadius: RADIUS.lg,
-    padding: SPACING.md,
+    justifyContent: 'center',
+    alignItems: 'center',
     borderWidth: 1,
     borderColor: COLORS.border,
   },
-  headerRow: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'flex-start',
-    gap: SPACING.sm,
+  headerCircleBtnActive: {
+    backgroundColor: COLORS.primary,
+    borderColor: COLORS.primary,
+  },
+  miniMapCard: {
+    position: 'absolute',
+    right: SPACING.md,
+    bottom: SPACING.xl + SPACING.xs,
+    width: SIZES.miniMapSize,
+    height: SIZES.miniMapSize,
+    borderRadius: RADIUS.md,
+    overflow: 'hidden',
+    borderWidth: 2,
+    borderColor: COLORS.surface,
+    backgroundColor: COLORS.surface,
+  },
+  miniMap: {
+    flex: 1,
+  },
+  sheetContainer: {
+    backgroundColor: COLORS.surface,
+    borderTopLeftRadius: RADIUS.lg + SPACING.sm,
+    borderTopRightRadius: RADIUS.lg + SPACING.sm,
+    marginTop: -SPACING.lg,
+    paddingHorizontal: SPACING.lg,
+    paddingTop: SPACING.lg,
+  },
+  titleText: {
+    fontSize: FONT_SIZES.xxl,
+    fontWeight: FONT_WEIGHTS.bold,
+    color: COLORS.text,
     marginBottom: SPACING.xs,
   },
-  title: {
-    flex: 1,
-    fontSize: FONT_SIZES.xl,
-    fontWeight: '700',
-    color: COLORS.text,
+  addressText: {
+    fontSize: FONT_SIZES.sm,
+    fontWeight: FONT_WEIGHTS.medium,
+    color: COLORS.textSecondary,
+    marginBottom: SPACING.xs,
   },
-  addressRow: {
+  ratingUnderAddressRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 4,
-    marginBottom: SPACING.md,
+    gap: SPACING.sm,
   },
-  address: {
-    flex: 1,
+  ratingUnderAddressText: {
     fontSize: FONT_SIZES.sm,
+    fontWeight: FONT_WEIGHTS.detail,
     color: COLORS.textSecondary,
   },
-  trustBox: {
+  divider: {
+    height: 1,
+    backgroundColor: COLORS.border,
+    marginVertical: SPACING.md,
+  },
+  unifiedDetailCard: {
     backgroundColor: COLORS.background,
     borderRadius: RADIUS.md,
     padding: SPACING.md,
     borderWidth: 1,
     borderColor: COLORS.border,
-    marginBottom: SPACING.md,
+    marginBottom: SPACING.lg,
   },
-  trustStatsRow: {
+  detailSectionItem: {
+    flexDirection: 'column',
+    alignItems: 'flex-start',
     gap: SPACING.xs,
-    marginBottom: SPACING.xs,
   },
-  trustStat: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: SPACING.sm,
+  cardInnerDivider: {
+    height: 1,
+    backgroundColor: COLORS.border,
+    marginVertical: SPACING.sm + 2,
   },
-  trustStatValue: {
-    fontSize: FONT_SIZES.sm,
-    fontWeight: '600',
+  cardCategoryLabel: {
+    fontSize: FONT_SIZES.xs,
+    fontWeight: FONT_WEIGHTS.medium,
+    color: COLORS.textSecondary,
+  },
+  cardMainValue: {
+    fontSize: FONT_SIZES.md,
+    fontWeight: FONT_WEIGHTS.bold,
     color: COLORS.text,
   },
-  trustRuleText: {
-    fontSize: FONT_SIZES.xs,
-    color: COLORS.textSecondary,
-    lineHeight: 18,
-    marginTop: 4,
-  },
-  actionsGrid: {
-    gap: SPACING.sm,
-  },
-  actionButton: {
+  typesValueInlineRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'center',
-    gap: SPACING.sm,
-    minHeight: 48,
-    paddingHorizontal: SPACING.md,
-    paddingVertical: SPACING.sm,
-    borderRadius: RADIUS.md,
-    borderWidth: 1.5,
+    flexWrap: 'wrap',
+  },
+  cardPriceBadge: {
+    marginTop: 2,
+    paddingHorizontal: SPACING.sm + 2,
+    paddingVertical: SPACING.xs,
+    borderRadius: RADIUS.sm,
+    borderWidth: 1,
     borderColor: COLORS.primary,
-  },
-  actionButtonFilled: {
-    backgroundColor: COLORS.primary,
-  },
-  actionButtonOutline: {
     backgroundColor: COLORS.surface,
   },
-  actionButtonText: {
+  cardPriceBadgeText: {
     fontSize: FONT_SIZES.sm,
-    fontWeight: '700',
+    fontWeight: FONT_WEIGHTS.bold,
+    color: COLORS.primary,
   },
-  secondaryActionsRow: {
-    flexDirection: 'row',
-    gap: SPACING.sm,
+  openStatusDownText: {
+    fontSize: FONT_SIZES.sm,
+    fontWeight: FONT_WEIGHTS.bold,
+    marginTop: 2,
   },
-  halfButton: {
-    flex: 1,
+  descriptionParagraph: {
+    fontSize: FONT_SIZES.md,
+    color: COLORS.text,
+    lineHeight: FONT_SIZES.xl,
+  },
+  suggestUpdateButton: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
-    gap: 6,
-    minHeight: 48,
-    paddingHorizontal: SPACING.sm,
-    paddingVertical: SPACING.sm,
-    borderRadius: RADIUS.md,
-    borderWidth: 1.5,
+    gap: SPACING.xs,
+    marginTop: SPACING.sm,
+    paddingHorizontal: SPACING.md,
+    paddingVertical: SPACING.sm + 2,
+    borderRadius: RADIUS.sm,
+    borderWidth: 1,
     borderColor: COLORS.primary,
+    backgroundColor: COLORS.surface,
+    width: '100%',
+  },
+  suggestUpdateButtonText: {
+    fontSize: FONT_SIZES.sm,
+    fontWeight: FONT_WEIGHTS.bold,
+    color: COLORS.primary,
+  },
+  ratingFormBox: {
+    backgroundColor: COLORS.background,
+    borderRadius: RADIUS.md,
+    padding: SPACING.md,
+    borderWidth: 1,
+    borderColor: COLORS.border,
   },
   sectionTitle: {
     fontSize: FONT_SIZES.lg,
-    fontWeight: '700',
+    fontWeight: FONT_WEIGHTS.bold,
     color: COLORS.text,
-    marginBottom: SPACING.sm,
-  },
-  ratingHint: {
-    fontSize: FONT_SIZES.xs,
-    color: COLORS.textSecondary,
     marginBottom: SPACING.sm,
   },
   interactiveStarWrapper: {
@@ -735,129 +783,43 @@ const styles = StyleSheet.create({
   },
   selectedStarsLabel: {
     fontSize: FONT_SIZES.lg,
-    fontWeight: '700',
+    fontWeight: FONT_WEIGHTS.bold,
     color: COLORS.primary,
   },
   commentInput: {
-    backgroundColor: COLORS.background,
+    backgroundColor: COLORS.surface,
     borderWidth: 1,
     borderColor: COLORS.border,
-    borderRadius: RADIUS.md,
+    borderRadius: RADIUS.sm,
     padding: SPACING.md,
     fontSize: FONT_SIZES.sm,
     color: COLORS.text,
-    minHeight: 80,
+    minHeight: SIZES.miniMapSize,
     textAlignVertical: 'top',
     marginBottom: SPACING.md,
   },
-  ratingButtonsRow: {
-    flexDirection: 'row',
-    gap: SPACING.sm,
-  },
-  cancelRatingButton: {
-    flex: 1,
-    minHeight: 46,
-    borderRadius: RADIUS.md,
-    borderWidth: 1,
-    borderColor: COLORS.border,
-    justifyContent: 'center',
-    alignItems: 'center',
-    backgroundColor: COLORS.surface,
-  },
-  cancelRatingText: {
-    fontSize: FONT_SIZES.sm,
-    fontWeight: '600',
-    color: COLORS.textSecondary,
-  },
   submitRatingButton: {
-    flex: 2,
-    minHeight: 46,
-    borderRadius: RADIUS.md,
+    width: '100%',
+    height: SIZES.searchBarHeight,
+    borderRadius: RADIUS.sm,
     justifyContent: 'center',
     alignItems: 'center',
     backgroundColor: COLORS.primary,
   },
   submitRatingText: {
     fontSize: FONT_SIZES.sm,
-    fontWeight: '700',
+    fontWeight: FONT_WEIGHTS.bold,
     color: COLORS.onPrimary,
-  },
-  detailRow: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    paddingVertical: SPACING.sm,
-    borderBottomWidth: 1,
-    borderBottomColor: COLORS.border,
-  },
-  detailLabel: {
-    fontSize: FONT_SIZES.sm,
-    fontWeight: '600',
-    color: COLORS.textSecondary,
-  },
-  detailValue: {
-    fontSize: FONT_SIZES.sm,
-    color: COLORS.text,
-    fontWeight: '500',
-  },
-  hoursValueRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-  },
-  openStatusDot: {
-    width: 8,
-    height: 8,
-    borderRadius: RADIUS.full,
-  },
-  descriptionBlock: {
-    paddingVertical: SPACING.sm,
-    borderBottomWidth: 1,
-    borderBottomColor: COLORS.border,
-    gap: 4,
-  },
-  descriptionText: {
-    fontSize: FONT_SIZES.sm,
-    color: COLORS.text,
-    lineHeight: 20,
-  },
-  typesGrid: {
-    flexDirection: 'row',
-    flexWrap: 'wrap',
-    gap: SPACING.sm,
-    marginTop: SPACING.sm,
-  },
-  typeChip: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-    paddingHorizontal: SPACING.md,
-    paddingVertical: SPACING.sm,
-    borderRadius: RADIUS.md,
-    borderWidth: 1,
-  },
-  typeChipEnabled: {
-    backgroundColor: COLORS.primaryLight,
-    borderColor: COLORS.primary,
-  },
-  typeChipDisabled: {
-    backgroundColor: COLORS.background,
-    borderColor: COLORS.border,
-  },
-  typeChipText: {
-    fontSize: FONT_SIZES.xs,
-    fontWeight: '600',
   },
   emptyReviewsText: {
     fontSize: FONT_SIZES.sm,
     color: COLORS.textSecondary,
-    fontStyle: 'italic',
   },
   reviewItem: {
     paddingVertical: SPACING.sm,
     borderTopWidth: 1,
     borderTopColor: COLORS.border,
-    gap: 4,
+    gap: SPACING.xs,
   },
   reviewHeaderRow: {
     flexDirection: 'row',
@@ -866,12 +828,53 @@ const styles = StyleSheet.create({
   },
   reviewAuthor: {
     fontSize: FONT_SIZES.sm,
-    fontWeight: '700',
+    fontWeight: FONT_WEIGHTS.bold,
     color: COLORS.text,
   },
   reviewComment: {
     fontSize: FONT_SIZES.sm,
     color: COLORS.textSecondary,
-    lineHeight: 20,
+  },
+  bottomBar: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: SPACING.sm,
+    paddingHorizontal: SPACING.lg,
+    paddingTop: SPACING.sm,
+    backgroundColor: COLORS.surface,
+    borderTopWidth: 1,
+    borderTopColor: COLORS.border,
+  },
+  confirmGreyBottomButton: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: SPACING.xs,
+    height: SIZES.bottomPillHeight,
+    borderRadius: RADIUS.sm,
+    backgroundColor: COLORS.background,
+    borderWidth: 1,
+    borderColor: COLORS.border,
+  },
+  confirmGreyBottomButtonText: {
+    fontSize: FONT_SIZES.md,
+    fontWeight: FONT_WEIGHTS.bold,
+    color: COLORS.text,
+  },
+  directionsBlueBottomButton: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: SPACING.xs,
+    height: SIZES.bottomPillHeight,
+    borderRadius: RADIUS.sm,
+    backgroundColor: COLORS.primary,
+  },
+  directionsBlueBottomButtonText: {
+    fontSize: FONT_SIZES.md,
+    fontWeight: FONT_WEIGHTS.bold,
+    color: COLORS.onPrimary,
   },
 });

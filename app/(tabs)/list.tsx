@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useMemo } from 'react';
 import {
   View,
   Text,
@@ -12,16 +12,17 @@ import { Ionicons } from '@expo/vector-icons';
 import {
   COLORS,
   FONT_SIZES,
+  FONT_WEIGHTS,
   ICONS,
   ISTANBUL_INITIAL_REGION,
   RADIUS,
+  SIZES,
   SPACING,
 } from '../../constants/theme';
 import { useAppContext } from '../../context/AppContext';
-import { FilterBar, ToiletFilters } from '../../components/FilterBar';
+import { FilterBar } from '../../components/FilterBar';
 import { ToiletCard } from '../../components/ToiletCard';
 import { calculateDistanceKm } from '../../utils/location';
-import { isToiletOpenNow } from '../../utils/openingHours';
 import { ToiletWithTrust } from '../../types';
 
 interface ToiletWithDistance {
@@ -29,54 +30,27 @@ interface ToiletWithDistance {
   distanceKm: number;
 }
 
-const INITIAL_FILTERS: ToiletFilters = {
-  freeOnly: false,
-  accessibleOnly: false,
-  openNowOnly: false,
-};
-
 export default function ListScreen() {
   const router = useRouter();
   const {
     toilets,
+    filteredToilets,
     isLoading,
     userLocation,
     locationPermissionDenied,
+    filters,
+    toggleFilter,
+    resetFilters,
     requestUserLocation,
   } = useAppContext();
-
-  const [filters, setFilters] = useState<ToiletFilters>(INITIAL_FILTERS);
 
   const referenceCoords = userLocation ?? {
     latitude: ISTANBUL_INITIAL_REGION.latitude,
     longitude: ISTANBUL_INITIAL_REGION.longitude,
   };
 
-  const handleToggleFilter = (key: keyof ToiletFilters) => {
-    setFilters((prev) => ({
-      ...prev,
-      [key]: !prev[key],
-    }));
-  };
-
-  const handleResetFilters = () => {
-    setFilters(INITIAL_FILTERS);
-  };
-
-  const filteredAndSortedToilets = useMemo<ToiletWithDistance[]>(() => {
-    return toilets
-      .filter((toilet) => {
-        if (filters.freeOnly && !toilet.isFree) {
-          return false;
-        }
-        if (filters.accessibleOnly && !toilet.types.accessible) {
-          return false;
-        }
-        if (filters.openNowOnly && !isToiletOpenNow(toilet.openingHours)) {
-          return false;
-        }
-        return true;
-      })
+  const sortedToilets = useMemo<ToiletWithDistance[]>(() => {
+    return filteredToilets
       .map((toilet) => ({
         toilet,
         distanceKm: calculateDistanceKm(
@@ -87,7 +61,7 @@ export default function ListScreen() {
         ),
       }))
       .sort((a, b) => a.distanceKm - b.distanceKm);
-  }, [toilets, filters, referenceCoords.latitude, referenceCoords.longitude]);
+  }, [filteredToilets, referenceCoords.latitude, referenceCoords.longitude]);
 
   if (isLoading) {
     return (
@@ -100,7 +74,10 @@ export default function ListScreen() {
 
   return (
     <View style={styles.container}>
-      <FilterBar filters={filters} onToggleFilter={handleToggleFilter} />
+      <FilterBar
+        filters={filters}
+        onToggleFilter={toggleFilter}
+      />
 
       {locationPermissionDenied ? (
         <TouchableOpacity
@@ -110,7 +87,7 @@ export default function ListScreen() {
         >
           <Ionicons
             name={ICONS.warning.outline}
-            size={18}
+            size={SIZES.smallIcon}
             color={COLORS.danger}
           />
           <Text style={styles.permissionText}>
@@ -121,25 +98,25 @@ export default function ListScreen() {
 
       <View style={styles.summaryBar}>
         <Text style={styles.summaryText}>
-          Showing {filteredAndSortedToilets.length} of {toilets.length} toilets • Sorted by distance
+          Showing {sortedToilets.length} of {toilets.length} toilets • Sorted by distance
         </Text>
       </View>
 
-      {filteredAndSortedToilets.length === 0 ? (
+      {sortedToilets.length === 0 ? (
         <View style={styles.emptyContainer}>
           <View style={styles.emptyCard}>
             <Ionicons
               name={ICONS.info.outline}
-              size={44}
+              size={SIZES.mapCircleButton}
               color={COLORS.inactive}
             />
-            <Text style={styles.emptyTitle}>No Matching Toilets</Text>
+            <Text style={styles.emptyTitle}>No toilets match these filters</Text>
             <Text style={styles.emptySubtitle}>
-              No public toilets match your active filters. Try turning off one of the filters or reset all filters below.
+              Try turning off one of the filters above or reset all filters below.
             </Text>
             <TouchableOpacity
               style={styles.resetButton}
-              onPress={handleResetFilters}
+              onPress={resetFilters}
               activeOpacity={0.85}
             >
               <Text style={styles.resetButtonText}>Reset Filters</Text>
@@ -148,7 +125,7 @@ export default function ListScreen() {
         </View>
       ) : (
         <FlatList
-          data={filteredAndSortedToilets}
+          data={sortedToilets}
           keyExtractor={(item) => item.toilet.id}
           renderItem={({ item }) => (
             <ToiletCard
@@ -194,7 +171,7 @@ const styles = StyleSheet.create({
   permissionText: {
     flex: 1,
     fontSize: FONT_SIZES.xs,
-    fontWeight: '600',
+    fontWeight: FONT_WEIGHTS.detail,
     color: COLORS.danger,
   },
   summaryBar: {
@@ -206,7 +183,7 @@ const styles = StyleSheet.create({
   },
   summaryText: {
     fontSize: FONT_SIZES.xs,
-    fontWeight: '600',
+    fontWeight: FONT_WEIGHTS.detail,
     color: COLORS.primary,
   },
   listContent: {
@@ -230,7 +207,7 @@ const styles = StyleSheet.create({
   },
   emptyTitle: {
     fontSize: FONT_SIZES.lg,
-    fontWeight: '700',
+    fontWeight: FONT_WEIGHTS.bold,
     color: COLORS.text,
     marginTop: SPACING.sm,
     marginBottom: SPACING.xs,
@@ -239,7 +216,6 @@ const styles = StyleSheet.create({
     fontSize: FONT_SIZES.sm,
     color: COLORS.textSecondary,
     textAlign: 'center',
-    lineHeight: 20,
     marginBottom: SPACING.lg,
   },
   resetButton: {
@@ -247,7 +223,7 @@ const styles = StyleSheet.create({
     paddingVertical: SPACING.sm,
     paddingHorizontal: SPACING.lg,
     borderRadius: RADIUS.md,
-    minHeight: 46,
+    minHeight: SIZES.mapCircleButton,
     justifyContent: 'center',
     alignItems: 'center',
     width: '100%',
@@ -255,6 +231,6 @@ const styles = StyleSheet.create({
   resetButtonText: {
     color: COLORS.onPrimary,
     fontSize: FONT_SIZES.md,
-    fontWeight: '600',
+    fontWeight: FONT_WEIGHTS.detail,
   },
 });

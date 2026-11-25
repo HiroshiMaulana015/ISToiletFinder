@@ -3,9 +3,11 @@ import {
   View,
   Text,
   StyleSheet,
+  Pressable,
   TouchableOpacity,
   ActivityIndicator,
   Alert,
+  Animated,
 } from 'react-native';
 import MapView, { MapPressEvent, Marker } from 'react-native-maps';
 import { useRouter } from 'expo-router';
@@ -13,32 +15,41 @@ import { Ionicons } from '@expo/vector-icons';
 import {
   COLORS,
   FONT_SIZES,
+  FONT_WEIGHTS,
   ICONS,
   ISTANBUL_INITIAL_REGION,
   RADIUS,
+  SIZES,
   SPACING,
   getIconName,
 } from '../../constants/theme';
 import { useAppContext } from '../../context/AppContext';
+import { FilterBar } from '../../components/FilterBar';
 import { ToiletCard } from '../../components/ToiletCard';
 import { Toast } from '../../components/Toast';
-import { calculateDistanceKm } from '../../utils/location';
+import {
+  calculateDistanceKm,
+  openToiletDirections,
+} from '../../utils/location';
 
 export default function MapScreen() {
   const router = useRouter();
   const mapRef = useRef<MapView | null>(null);
   const {
-    toilets,
+    filteredToilets,
     isLoading,
     userLocation,
     locationPermissionDenied,
+    filters,
+    toggleFilter,
     selectedToiletId,
     setSelectedToiletId,
     toastMessage,
     requestUserLocation,
   } = useAppContext();
 
-  const [isCenteredOnUser, setIsCenteredOnUser] = useState<boolean>(false);
+  const [cardHeight, setCardHeight] = useState<number>(220);
+  const buttonsBottomAnim = useRef(new Animated.Value(SPACING.md)).current;
 
   const referenceCoords = userLocation ?? {
     latitude: ISTANBUL_INITIAL_REGION.latitude,
@@ -46,14 +57,26 @@ export default function MapScreen() {
   };
 
   const selectedToilet = useMemo(
-    () => toilets.find((t) => t.id === selectedToiletId) ?? null,
-    [toilets, selectedToiletId]
+    () => filteredToilets.find((t) => t.id === selectedToiletId) ?? null,
+    [filteredToilets, selectedToiletId]
   );
+
+  // Smoothly animate the circular my-location button up above the detail card when selected, and back down when closed
+  useEffect(() => {
+    const targetBottom = selectedToilet
+      ? cardHeight + SPACING.md + SPACING.sm
+      : SPACING.md;
+
+    Animated.timing(buttonsBottomAnim, {
+      toValue: targetBottom,
+      duration: 220,
+      useNativeDriver: false,
+    }).start();
+  }, [selectedToilet, cardHeight, buttonsBottomAnim]);
 
   // Automatically center the map on the selected toilet (including right after adding or updating)
   useEffect(() => {
     if (selectedToilet && mapRef.current) {
-      setIsCenteredOnUser(false);
       mapRef.current.animateToRegion(
         {
           latitude: selectedToilet.latitude,
@@ -92,7 +115,6 @@ export default function MapScreen() {
       return;
     }
 
-    setIsCenteredOnUser(true);
     mapRef.current?.animateToRegion(
       {
         latitude: coords.latitude,
@@ -102,12 +124,6 @@ export default function MapScreen() {
       },
       600
     );
-  };
-
-  const handleResetToIstanbul = () => {
-    setIsCenteredOnUser(false);
-    setSelectedToiletId(null);
-    mapRef.current?.animateToRegion(ISTANBUL_INITIAL_REGION, 600);
   };
 
   if (isLoading) {
@@ -129,7 +145,7 @@ export default function MapScreen() {
         showsMyLocationButton={false}
         onPress={handleMapBackgroundPress}
       >
-        {toilets.map((toilet) => (
+        {filteredToilets.map((toilet) => (
           <Marker
             key={toilet.id}
             coordinate={{
@@ -138,7 +154,7 @@ export default function MapScreen() {
             }}
             title={toilet.name}
             description={`${toilet.trust.badgeLabel} • ${
-              toilet.isFree ? 'Free' : `${toilet.price} TRY`
+              toilet.isFree ? 'Free' : `₺${toilet.price}`
             }`}
             pinColor={
               toilet.trust.isVerified ? COLORS.verified : COLORS.unverified
@@ -151,30 +167,31 @@ export default function MapScreen() {
       {/* Auto-dismissing Toast notification at top of screen */}
       <Toast message={toastMessage} />
 
-      {/* Top overlay: legend and location permission edge-case banner */}
+      {/* Top compact filter chips row and optional messages */}
       <View
         style={[
-          styles.topOverlay,
+          styles.topOverlayWrapper,
           toastMessage ? styles.topOverlayBelowToast : null,
         ]}
       >
-        <View style={styles.legendCard}>
-          <View style={styles.legendItem}>
-            <View
-              style={[styles.legendDot, { backgroundColor: COLORS.verified }]}
+        <FilterBar
+          floating
+          filters={filters}
+          onToggleFilter={toggleFilter}
+        />
+
+        {filteredToilets.length === 0 ? (
+          <View style={styles.noMatchPill}>
+            <Ionicons
+              name={ICONS.info.outline}
+              size={SIZES.smallIcon}
+              color={COLORS.textSecondary}
             />
-            <Text style={styles.legendText}>Verified</Text>
+            <Text style={styles.noMatchText}>
+              No toilets match these filters
+            </Text>
           </View>
-          <View style={styles.legendItem}>
-            <View
-              style={[styles.legendDot, { backgroundColor: COLORS.unverified }]}
-            />
-            <Text style={styles.legendText}>Unverified</Text>
-          </View>
-          <TouchableOpacity onPress={handleResetToIstanbul} activeOpacity={0.7}>
-            <Text style={styles.resetViewLink}>Reset Istanbul View</Text>
-          </TouchableOpacity>
-        </View>
+        ) : null}
 
         {locationPermissionDenied ? (
           <TouchableOpacity
@@ -184,7 +201,7 @@ export default function MapScreen() {
           >
             <Ionicons
               name={ICONS.warning.outline}
-              size={18}
+              size={SIZES.smallIcon}
               color={COLORS.danger}
             />
             <Text style={styles.permissionText}>
@@ -194,54 +211,45 @@ export default function MapScreen() {
         ) : null}
       </View>
 
-      {/* Floating "Center on Me" button */}
-      <TouchableOpacity
-        style={[
-          styles.centerButton,
-          isCenteredOnUser
-            ? styles.centerButtonActive
-            : styles.centerButtonInactive,
-        ]}
-        onPress={handleCenterOnMe}
-        activeOpacity={0.85}
+      {/* Floating circular my-location button (same height/diameter as filter button height) */}
+      <Animated.View
+        style={[styles.floatingButtonsColumn, { bottom: buttonsBottomAnim }]}
       >
-        <Ionicons
-          name={getIconName(ICONS.location, isCenteredOnUser)}
-          size={20}
-          color={isCenteredOnUser ? COLORS.onPrimary : COLORS.primary}
-        />
-        <Text
-          style={[
-            styles.centerButtonText,
-            { color: isCenteredOnUser ? COLORS.onPrimary : COLORS.primary },
+        <Pressable
+          onPress={handleCenterOnMe}
+          accessibilityLabel="Reset my location view"
+          style={({ pressed }) => [
+            styles.circleButton,
+            pressed ? styles.circleButtonActive : styles.circleButtonInactive,
           ]}
         >
-          Center on me
-        </Text>
-      </TouchableOpacity>
+          {({ pressed }) => (
+            <Ionicons
+              name={getIconName(ICONS.myLocation, pressed)}
+              size={SIZES.mapButtonIcon}
+              color={pressed ? COLORS.onPrimary : COLORS.primary}
+            />
+          )}
+        </Pressable>
+      </Animated.View>
 
-      {/* Selected toilet bottom preview card */}
+      {/* Single-container bottom detail card for the selected toilet */}
       {selectedToilet ? (
-        <View style={styles.previewContainer}>
-          <View style={styles.previewHeader}>
-            <Text style={styles.previewHeaderLabel}>
-              Selected Toilet (Tap card for full details)
-            </Text>
-            <TouchableOpacity
-              onPress={() => setSelectedToiletId(null)}
-              hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
-            >
-              <Ionicons
-                name={ICONS.close.filled}
-                size={22}
-                color={COLORS.inactive}
-              />
-            </TouchableOpacity>
-          </View>
+        <View
+          style={styles.bottomCardPositioner}
+          onLayout={(event) => setCardHeight(event.nativeEvent.layout.height)}
+        >
           <ToiletCard
             toilet={selectedToilet}
             distanceKm={selectedToiletDistanceKm}
             onPress={() => router.push(`/toilet/${selectedToilet.id}`)}
+            onPressDirections={() =>
+              openToiletDirections(
+                selectedToilet.latitude,
+                selectedToilet.longitude,
+                selectedToilet.name
+              )
+            }
           />
         </View>
       ) : null}
@@ -269,7 +277,7 @@ const styles = StyleSheet.create({
     fontSize: FONT_SIZES.md,
     color: COLORS.textSecondary,
   },
-  topOverlay: {
+  topOverlayWrapper: {
     position: 'absolute',
     top: SPACING.sm,
     left: SPACING.md,
@@ -277,38 +285,24 @@ const styles = StyleSheet.create({
     gap: SPACING.xs,
   },
   topOverlayBelowToast: {
-    top: 62,
+    top: SPACING.xl + SPACING.lg,
   },
-  legendCard: {
+  noMatchPill: {
     flexDirection: 'row',
     alignItems: 'center',
-    justifyContent: 'space-between',
+    alignSelf: 'center',
+    gap: SPACING.xs,
     backgroundColor: COLORS.surface,
     paddingHorizontal: SPACING.md,
-    paddingVertical: SPACING.sm,
+    paddingVertical: SPACING.xs + 2,
     borderRadius: RADIUS.full,
     borderWidth: 1,
     borderColor: COLORS.border,
   },
-  legendItem: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-  },
-  legendDot: {
-    width: 10,
-    height: 10,
-    borderRadius: RADIUS.full,
-  },
-  legendText: {
+  noMatchText: {
     fontSize: FONT_SIZES.xs,
-    fontWeight: '600',
-    color: COLORS.text,
-  },
-  resetViewLink: {
-    fontSize: FONT_SIZES.xs,
-    fontWeight: '700',
-    color: COLORS.primary,
+    fontWeight: FONT_WEIGHTS.detail,
+    color: COLORS.textSecondary,
   },
   permissionBanner: {
     flexDirection: 'row',
@@ -324,54 +318,33 @@ const styles = StyleSheet.create({
   permissionText: {
     flex: 1,
     fontSize: FONT_SIZES.xs,
-    fontWeight: '600',
+    fontWeight: FONT_WEIGHTS.detail,
     color: COLORS.danger,
   },
-  centerButton: {
+  floatingButtonsColumn: {
     position: 'absolute',
     right: SPACING.md,
-    bottom: SPACING.md,
-    flexDirection: 'row',
     alignItems: 'center',
-    gap: 6,
-    paddingHorizontal: SPACING.md,
-    paddingVertical: SPACING.sm,
+  },
+  circleButton: {
+    width: SIZES.filterChipHeight,
+    height: SIZES.filterChipHeight,
     borderRadius: RADIUS.full,
-    minHeight: 46,
-    borderWidth: 1,
+    justifyContent: 'center',
+    alignItems: 'center',
+    borderWidth: 1.5,
     borderColor: COLORS.primary,
   },
-  centerButtonActive: {
+  circleButtonActive: {
     backgroundColor: COLORS.primary,
   },
-  centerButtonInactive: {
+  circleButtonInactive: {
     backgroundColor: COLORS.surface,
   },
-  centerButtonText: {
-    fontSize: FONT_SIZES.sm,
-    fontWeight: '700',
-  },
-  previewContainer: {
+  bottomCardPositioner: {
     position: 'absolute',
     left: SPACING.md,
     right: SPACING.md,
-    bottom: 68,
-    backgroundColor: COLORS.surface,
-    borderRadius: RADIUS.lg,
-    padding: SPACING.sm,
-    borderWidth: 1,
-    borderColor: COLORS.border,
-  },
-  previewHeader: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    paddingHorizontal: SPACING.xs,
-    marginBottom: SPACING.xs,
-  },
-  previewHeaderLabel: {
-    fontSize: FONT_SIZES.xs,
-    fontWeight: '700',
-    color: COLORS.textSecondary,
+    bottom: SPACING.md,
   },
 });
