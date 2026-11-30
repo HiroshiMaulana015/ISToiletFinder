@@ -23,7 +23,10 @@ import {
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { FontAwesome, Ionicons } from '@expo/vector-icons';
 import {
+  APPLE_SHADOWS,
   COLORS,
+  CORNER_CURVE,
+  FONTS,
   FONT_SIZES,
   FONT_WEIGHTS,
   ICONS,
@@ -135,7 +138,11 @@ export default function AddToiletScreen() {
   const performCancelToList = useCallback(() => {
     applyFormReset(null);
     router.setParams({ editId: undefined });
-    router.navigate('/(tabs)/list');
+    if (router.canGoBack()) {
+      router.back();
+    } else {
+      router.navigate('/(tabs)/map');
+    }
   }, [applyFormReset, router]);
 
   const handleCancelPress = useCallback(() => {
@@ -343,13 +350,13 @@ export default function AddToiletScreen() {
         showToast('Update submitted. Thank you!');
         applyFormReset(null);
         router.setParams({ editId: undefined });
-        router.navigate('/(tabs)');
+        router.navigate('/(tabs)/map');
       } else {
         const createdId = await addToilet(formInput);
         setSelectedToiletId(createdId);
         showToast('Toilet added. Thank you for contributing!');
         applyFormReset(null);
-        router.navigate('/(tabs)');
+        router.navigate('/(tabs)/map');
       }
     } catch {
       setSubmitError(
@@ -363,24 +370,23 @@ export default function AddToiletScreen() {
       <Tabs.Screen
         options={{
           headerShown: true,
+          tabBarStyle: { display: 'none' },
           headerTitle: editingToilet
             ? 'Suggest an Update'
             : 'Add a Public Toilet',
-          headerLeft: editingToilet
-            ? () => (
-                <TouchableOpacity
-                  onPress={handleCancelPress}
-                  style={styles.headerBackButton}
-                  activeOpacity={0.7}
-                >
-                  <Ionicons
-                    name={ICONS.back.outline}
-                    size={SIZES.mapButtonIcon + 4}
-                    color={COLORS.onPrimary}
-                  />
-                </TouchableOpacity>
-              )
-            : undefined,
+          headerLeft: () => (
+            <TouchableOpacity
+              onPress={handleCancelPress}
+              style={styles.headerBackButton}
+              activeOpacity={0.7}
+            >
+              <Ionicons
+                name={ICONS.back.outline}
+                size={SIZES.mapButtonIcon + 4}
+                color={COLORS.onPrimary}
+              />
+            </TouchableOpacity>
+          ),
         }}
       />
 
@@ -428,13 +434,18 @@ export default function AddToiletScreen() {
             <View style={styles.rowBetween}>
               <Text style={styles.fieldLabelNoMargin}>Map Point *</Text>
 
-              <TouchableOpacity
-                style={[
+              <Pressable
+                style={({ pressed }) => [
                   styles.gpsButton,
-                  usedGpsLocation ? styles.segmentBtnActive : null,
+                  usedGpsLocation
+                    ? pressed
+                      ? styles.segmentBtnActivePressed
+                      : styles.segmentBtnActive
+                    : pressed
+                      ? styles.gpsButtonTintedPressed
+                      : styles.gpsButtonTinted,
                 ]}
                 onPress={handleUseCurrentLocation}
-                activeOpacity={0.85}
               >
                 <Ionicons
                   name={getIconName(ICONS.myLocation, usedGpsLocation)}
@@ -453,7 +464,7 @@ export default function AddToiletScreen() {
                 >
                   Use my location
                 </Text>
-              </TouchableOpacity>
+              </Pressable>
             </View>
 
             <View style={styles.miniMapWrapper}>
@@ -487,18 +498,20 @@ export default function AddToiletScreen() {
               </MapView>
 
               {/* Full Screen Map Expand Button */}
-              <TouchableOpacity
-                style={styles.expandMapButton}
+              <Pressable
+                style={({ pressed }) => [
+                  styles.expandMapButton,
+                  pressed ? styles.expandMapButtonPressed : null,
+                ]}
                 onPress={() => setIsFullMapVisible(true)}
                 accessibilityLabel="Open full screen map"
-                activeOpacity={0.85}
               >
                 <Ionicons
                   name={ICONS.expand.outline}
                   size={SIZES.detailIcon}
                   color={COLORS.text}
                 />
-              </TouchableOpacity>
+              </Pressable>
             </View>
 
             <Text style={styles.mapHintText}>
@@ -518,15 +531,16 @@ export default function AddToiletScreen() {
             <Text style={styles.fieldLabel}>Entry Fee</Text>
 
             <View style={styles.segmentedRow}>
-              <TouchableOpacity
-                style={[
+              <Pressable
+                style={({ pressed }) => [
                   styles.segmentBtn,
                   !draft.isFree
-                    ? styles.segmentBtnActive
+                    ? pressed
+                      ? styles.segmentBtnActivePressed
+                      : styles.segmentBtnActive
                     : styles.segmentBtnInactive,
                 ]}
                 onPress={() => updateField('isFree', false)}
-                activeOpacity={0.85}
               >
                 <Text
                   style={[
@@ -534,23 +548,24 @@ export default function AddToiletScreen() {
                     {
                       color: !draft.isFree
                         ? COLORS.onPrimary
-                        : COLORS.textSecondary,
+                        : COLORS.text,
                     },
                   ]}
                 >
                   Paid
                 </Text>
-              </TouchableOpacity>
+              </Pressable>
 
-              <TouchableOpacity
-                style={[
+              <Pressable
+                style={({ pressed }) => [
                   styles.segmentBtn,
                   draft.isFree
-                    ? styles.segmentBtnActive
+                    ? pressed
+                      ? styles.segmentBtnActivePressed
+                      : styles.segmentBtnActive
                     : styles.segmentBtnInactive,
                 ]}
                 onPress={() => updateField('isFree', true)}
-                activeOpacity={0.85}
               >
                 <Text
                   style={[
@@ -558,13 +573,13 @@ export default function AddToiletScreen() {
                     {
                       color: draft.isFree
                         ? COLORS.onPrimary
-                        : COLORS.textSecondary,
+                        : COLORS.text,
                     },
                   ]}
                 >
                   Free
                 </Text>
-              </TouchableOpacity>
+              </Pressable>
             </View>
 
             {!draft.isFree ? (
@@ -600,16 +615,19 @@ export default function AddToiletScreen() {
                       option.key
                     );
                     return (
-                      <TouchableOpacity
+                      <Pressable
                         key={option.key}
-                        style={[
+                        style={({ pressed }) => [
                           styles.checkboxOption,
                           isSelected
-                            ? styles.checkboxOptionSelected
-                            : styles.checkboxOptionUnselected,
+                            ? pressed
+                              ? styles.checkboxOptionSelectedPressed
+                              : styles.checkboxOptionSelected
+                            : pressed
+                              ? styles.checkboxOptionUnselectedPressed
+                              : styles.checkboxOptionUnselected,
                         ]}
                         onPress={() => togglePaymentMethod(option.key)}
-                        activeOpacity={0.85}
                       >
                         <Ionicons
                           name={getIconName(ICONS.checkbox, isSelected)}
@@ -630,7 +648,7 @@ export default function AddToiletScreen() {
                         >
                           {option.label}
                         </Text>
-                      </TouchableOpacity>
+                      </Pressable>
                     );
                   })}
                 </View>
@@ -648,15 +666,18 @@ export default function AddToiletScreen() {
             <View style={styles.rowBetween}>
               <Text style={styles.fieldLabelNoMargin}>Opening Hours</Text>
 
-              <TouchableOpacity
-                style={[
+              <Pressable
+                style={({ pressed }) => [
                   styles.checkboxOption,
                   draft.is24Hours
-                    ? styles.checkboxOptionSelected
-                    : styles.checkboxOptionUnselected,
+                    ? pressed
+                      ? styles.checkboxOptionSelectedPressed
+                      : styles.checkboxOptionSelected
+                    : pressed
+                      ? styles.checkboxOptionUnselectedPressed
+                      : styles.checkboxOptionUnselected,
                 ]}
                 onPress={() => updateField('is24Hours', !draft.is24Hours)}
-                activeOpacity={0.85}
               >
                 <Ionicons
                   name={getIconName(ICONS.checkbox, draft.is24Hours)}
@@ -673,20 +694,20 @@ export default function AddToiletScreen() {
                 >
                   Open 24/7
                 </Text>
-              </TouchableOpacity>
+              </Pressable>
             </View>
 
             {!draft.is24Hours ? (
               <View style={styles.hoursInputRow}>
                 <View style={styles.hourInputGroup}>
                   <Text style={styles.subFieldLabel}>Opens *</Text>
-                  <TouchableOpacity
-                    style={[
+                  <Pressable
+                    style={({ pressed }) => [
                       styles.rollingTimeSelector,
+                      pressed ? styles.rollingTimeSelectorPressed : null,
                       errors.openingHours ? styles.inputError : null,
                     ]}
                     onPress={() => setActiveTimePicker('openTime')}
-                    activeOpacity={0.8}
                   >
                     <Ionicons
                       name={ICONS.openNow.outline}
@@ -696,20 +717,20 @@ export default function AddToiletScreen() {
                     <Text style={styles.rollingTimeText}>
                       {draft.openTime}
                     </Text>
-                  </TouchableOpacity>
+                  </Pressable>
                 </View>
 
                 <Text style={styles.timeDash}>–</Text>
 
                 <View style={styles.hourInputGroup}>
                   <Text style={styles.subFieldLabel}>Closes *</Text>
-                  <TouchableOpacity
-                    style={[
+                  <Pressable
+                    style={({ pressed }) => [
                       styles.rollingTimeSelector,
+                      pressed ? styles.rollingTimeSelectorPressed : null,
                       errors.openingHours ? styles.inputError : null,
                     ]}
                     onPress={() => setActiveTimePicker('closeTime')}
-                    activeOpacity={0.8}
                   >
                     <Ionicons
                       name={ICONS.openNow.outline}
@@ -719,7 +740,7 @@ export default function AddToiletScreen() {
                     <Text style={styles.rollingTimeText}>
                       {draft.closeTime}
                     </Text>
-                  </TouchableOpacity>
+                  </Pressable>
                 </View>
               </View>
             ) : null}
@@ -739,16 +760,19 @@ export default function AddToiletScreen() {
               {TYPE_OPTIONS.map((option) => {
                 const isChecked = draft.types[option.key];
                 return (
-                  <TouchableOpacity
+                  <Pressable
                     key={option.key}
-                    style={[
+                    style={({ pressed }) => [
                       styles.typeGridOption,
                       isChecked
-                        ? styles.checkboxOptionSelected
-                        : styles.checkboxOptionUnselected,
+                        ? pressed
+                          ? styles.checkboxOptionSelectedPressed
+                          : styles.checkboxOptionSelected
+                        : pressed
+                          ? styles.checkboxOptionUnselectedPressed
+                          : styles.checkboxOptionUnselected,
                     ]}
                     onPress={() => toggleToiletType(option.key)}
-                    activeOpacity={0.85}
                   >
                     <Ionicons
                       name={getIconName(ICONS.checkbox, isChecked)}
@@ -772,7 +796,7 @@ export default function AddToiletScreen() {
                         }
                       />
                     ) : null}
-                  </TouchableOpacity>
+                  </Pressable>
                 );
               })}
             </View>
@@ -840,10 +864,12 @@ export default function AddToiletScreen() {
               )}
 
               <View style={styles.photoButtonsRow}>
-                <TouchableOpacity
-                  style={styles.photoActionBtn}
+                <Pressable
+                  style={({ pressed }) => [
+                    styles.photoActionBtn,
+                    pressed ? styles.photoActionBtnPressed : null,
+                  ]}
                   onPress={handlePickFromGallery}
-                  activeOpacity={0.85}
                 >
                   <Ionicons
                     name={getIconName(ICONS.image, Boolean(draft.photoUri))}
@@ -851,12 +877,14 @@ export default function AddToiletScreen() {
                     color={COLORS.primary}
                   />
                   <Text style={styles.photoActionBtnText}>Gallery</Text>
-                </TouchableOpacity>
+                </Pressable>
 
-                <TouchableOpacity
-                  style={styles.photoActionBtn}
+                <Pressable
+                  style={({ pressed }) => [
+                    styles.photoActionBtn,
+                    pressed ? styles.photoActionBtnPressed : null,
+                  ]}
                   onPress={handleTakePhoto}
-                  activeOpacity={0.85}
                 >
                   <Ionicons
                     name={ICONS.camera.outline}
@@ -864,7 +892,7 @@ export default function AddToiletScreen() {
                     color={COLORS.primary}
                   />
                   <Text style={styles.photoActionBtnText}>Camera</Text>
-                </TouchableOpacity>
+                </Pressable>
               </View>
 
               <View style={styles.sectionDivider} />
@@ -896,30 +924,34 @@ export default function AddToiletScreen() {
         ) : null}
       </ScrollView>
 
-      {/* Clean Fixed Bottom Bar (Cancel in grey, Save in blue) */}
+      {/* Clean Fixed Bottom Bar (Apple Gray Cancel, Apple Filled Save) */}
       <View
         style={[
           styles.bottomBar,
           { paddingBottom: Math.max(insets.bottom, SPACING.sm) },
         ]}
       >
-        <TouchableOpacity
-          style={styles.cancelBottomButton}
+        <Pressable
+          style={({ pressed }) => [
+            styles.cancelBottomButton,
+            pressed ? styles.cancelBottomButtonPressed : null,
+          ]}
           onPress={handleCancelPress}
-          activeOpacity={0.85}
         >
           <Text style={styles.cancelBottomButtonText}>Cancel</Text>
-        </TouchableOpacity>
+        </Pressable>
 
-        <TouchableOpacity
-          style={styles.saveBottomButton}
+        <Pressable
+          style={({ pressed }) => [
+            styles.saveBottomButton,
+            pressed ? styles.saveBottomButtonPressed : null,
+          ]}
           onPress={handleSubmit}
-          activeOpacity={0.85}
         >
           <Text style={styles.saveBottomButtonText}>
             {editingToilet ? 'Save update' : 'Add toilet'}
           </Text>
-        </TouchableOpacity>
+        </Pressable>
       </View>
 
       {/* Rolling Wheel Time Picker Modal */}
@@ -990,18 +1022,20 @@ export default function AddToiletScreen() {
               { top: Math.max(insets.top, SPACING.md) },
             ]}
           >
-            <TouchableOpacity
-              style={styles.fullMapCircleBtn}
+            <Pressable
+              style={({ pressed }) => [
+                styles.fullMapCircleBtn,
+                pressed ? styles.expandMapButtonPressed : null,
+              ]}
               onPress={() => setIsFullMapVisible(false)}
               accessibilityLabel="Close full screen map"
-              activeOpacity={0.85}
             >
               <Ionicons
                 name={ICONS.back.outline}
                 size={SIZES.cardTrustIcon}
                 color={COLORS.text}
               />
-            </TouchableOpacity>
+            </Pressable>
 
             <View style={styles.fullMapHintPill}>
               <Text style={styles.fullMapHintText}>
@@ -1016,8 +1050,8 @@ export default function AddToiletScreen() {
             accessibilityLabel="Use my location"
             style={({ pressed }) => [
               styles.fullMapMyLocationBtn,
-              { bottom: Math.max(insets.bottom, SPACING.md) + 66 },
-              pressed ? styles.segmentBtnActive : styles.fullMapMyLocationIdle,
+              { bottom: Math.max(insets.bottom, SPACING.md) + SIZES.appleButtonLg + SPACING.md },
+              pressed ? styles.fullMapMyLocationActive : styles.fullMapMyLocationIdle,
             ]}
           >
             {({ pressed }) => (
@@ -1036,13 +1070,15 @@ export default function AddToiletScreen() {
               { paddingBottom: Math.max(insets.bottom, SPACING.md) },
             ]}
           >
-            <TouchableOpacity
-              style={styles.saveBottomButton}
+            <Pressable
+              style={({ pressed }) => [
+                styles.saveBottomButton,
+                pressed ? styles.saveBottomButtonPressed : null,
+              ]}
               onPress={() => setIsFullMapVisible(false)}
-              activeOpacity={0.85}
             >
               <Text style={styles.saveBottomButtonText}>Confirm location</Text>
-            </TouchableOpacity>
+            </Pressable>
           </View>
         </View>
       </Modal>
@@ -1069,18 +1105,22 @@ const styles = StyleSheet.create({
   },
   card: {
     backgroundColor: COLORS.surface,
-    borderRadius: RADIUS.md,
+    borderRadius: RADIUS.card,
+    borderCurve: CORNER_CURVE,
     padding: SPACING.md,
-    borderWidth: 1,
+    borderWidth: StyleSheet.hairlineWidth,
     borderColor: COLORS.border,
+    ...APPLE_SHADOWS.card,
   },
   cardGroupTitle: {
+    fontFamily: FONTS.display,
     fontSize: FONT_SIZES.lg,
     fontWeight: FONT_WEIGHTS.bold,
     color: COLORS.text,
     marginBottom: SPACING.md,
   },
   cardGroupTitleNoMargin: {
+    fontFamily: FONTS.display,
     fontSize: FONT_SIZES.lg,
     fontWeight: FONT_WEIGHTS.bold,
     color: COLORS.text,
@@ -1109,17 +1149,20 @@ const styles = StyleSheet.create({
     marginBottom: SPACING.md,
   },
   fieldLabel: {
+    fontFamily: FONTS.body,
     fontSize: FONT_SIZES.sm,
     fontWeight: FONT_WEIGHTS.bold,
     color: COLORS.text,
     marginBottom: SPACING.xs + 2,
   },
   fieldLabelNoMargin: {
+    fontFamily: FONTS.body,
     fontSize: FONT_SIZES.sm,
     fontWeight: FONT_WEIGHTS.bold,
     color: COLORS.text,
   },
   subFieldLabel: {
+    fontFamily: FONTS.body,
     fontSize: FONT_SIZES.xs,
     fontWeight: FONT_WEIGHTS.detail,
     color: COLORS.textSecondary,
@@ -1129,13 +1172,15 @@ const styles = StyleSheet.create({
     marginTop: SPACING.sm + 2,
   },
   textInput: {
-    backgroundColor: COLORS.background,
+    fontFamily: FONTS.body,
+    backgroundColor: COLORS.iosSecondaryFill,
     borderWidth: 1,
-    borderColor: COLORS.border,
-    borderRadius: RADIUS.sm,
+    borderColor: COLORS.transparent,
+    borderRadius: RADIUS.md,
+    borderCurve: CORNER_CURVE,
     paddingHorizontal: SPACING.md,
     paddingVertical: SPACING.sm,
-    minHeight: SIZES.searchBarHeight,
+    minHeight: SIZES.appleButtonMd,
     fontSize: FONT_SIZES.sm,
     color: COLORS.text,
   },
@@ -1145,25 +1190,32 @@ const styles = StyleSheet.create({
   },
   segmentedRow: {
     flexDirection: 'row',
-    gap: SPACING.sm,
+    backgroundColor: COLORS.iosSecondaryFill,
+    borderRadius: RADIUS.sm,
+    borderCurve: CORNER_CURVE,
+    padding: SIZES.segmentedTrackPadding,
+    height: SIZES.segmentedControlHeight,
+    gap: SPACING.xs,
   },
   segmentBtn: {
     flex: 1,
-    height: SIZES.searchBarHeight - 2,
-    borderRadius: RADIUS.sm,
-    borderWidth: 1,
+    borderRadius: RADIUS.xs,
+    borderCurve: CORNER_CURVE,
     justifyContent: 'center',
     alignItems: 'center',
   },
   segmentBtnActive: {
     backgroundColor: COLORS.primary,
-    borderColor: COLORS.primary,
+    ...APPLE_SHADOWS.segmentThumb,
+  },
+  segmentBtnActivePressed: {
+    backgroundColor: COLORS.primaryDark,
   },
   segmentBtnInactive: {
-    backgroundColor: COLORS.background,
-    borderColor: COLORS.border,
+    backgroundColor: COLORS.transparent,
   },
   segmentBtnText: {
+    fontFamily: FONTS.body,
     fontSize: FONT_SIZES.sm,
     fontWeight: FONT_WEIGHTS.bold,
   },
@@ -1173,15 +1225,17 @@ const styles = StyleSheet.create({
   priceInputBoxUnderText: {
     flexDirection: 'row',
     alignItems: 'center',
-    backgroundColor: COLORS.background,
+    backgroundColor: COLORS.iosSecondaryFill,
     borderWidth: 1,
-    borderColor: COLORS.primary,
-    borderRadius: RADIUS.sm,
+    borderColor: COLORS.transparent,
+    borderRadius: RADIUS.md,
+    borderCurve: CORNER_CURVE,
     paddingHorizontal: SPACING.md,
-    height: SIZES.searchBarHeight,
+    height: SIZES.appleButtonMd,
     width: '100%',
   },
   currencySymbol: {
+    fontFamily: FONTS.body,
     fontSize: FONT_SIZES.md,
     fontWeight: FONT_WEIGHTS.bold,
     color: COLORS.primary,
@@ -1189,6 +1243,7 @@ const styles = StyleSheet.create({
   },
   priceInput: {
     flex: 1,
+    fontFamily: FONTS.body,
     fontSize: FONT_SIZES.md,
     fontWeight: FONT_WEIGHTS.bold,
     color: COLORS.text,
@@ -1203,20 +1258,30 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: SPACING.xs,
-    paddingHorizontal: SPACING.sm + 2,
-    paddingVertical: SPACING.xs + 2,
-    borderRadius: RADIUS.sm,
+    paddingHorizontal: SPACING.md,
+    paddingVertical: SPACING.sm,
+    borderRadius: RADIUS.md,
+    borderCurve: CORNER_CURVE,
     borderWidth: 1,
   },
   checkboxOptionSelected: {
-    backgroundColor: COLORS.primaryLight,
+    backgroundColor: COLORS.iosTintedBg,
+    borderColor: COLORS.primary,
+  },
+  checkboxOptionSelectedPressed: {
+    backgroundColor: COLORS.iosTintedPressed,
     borderColor: COLORS.primary,
   },
   checkboxOptionUnselected: {
-    backgroundColor: COLORS.background,
-    borderColor: COLORS.border,
+    backgroundColor: COLORS.iosSecondaryFill,
+    borderColor: COLORS.transparent,
+  },
+  checkboxOptionUnselectedPressed: {
+    backgroundColor: COLORS.iosSecondaryFillPressed,
+    borderColor: COLORS.transparent,
   },
   checkboxLabel: {
+    fontFamily: FONTS.body,
     fontSize: FONT_SIZES.xs,
     fontWeight: FONT_WEIGHTS.detail,
   },
@@ -1239,19 +1304,25 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     gap: SPACING.xs,
-    backgroundColor: COLORS.background,
+    backgroundColor: COLORS.iosSecondaryFill,
     borderWidth: 1,
-    borderColor: COLORS.border,
-    borderRadius: RADIUS.sm,
-    height: SIZES.searchBarHeight,
+    borderColor: COLORS.transparent,
+    borderRadius: RADIUS.md,
+    borderCurve: CORNER_CURVE,
+    height: SIZES.appleButtonMd,
     paddingHorizontal: SPACING.sm,
   },
+  rollingTimeSelectorPressed: {
+    backgroundColor: COLORS.iosSecondaryFillPressed,
+  },
   rollingTimeText: {
+    fontFamily: FONTS.body,
     fontSize: FONT_SIZES.md,
     fontWeight: FONT_WEIGHTS.bold,
     color: COLORS.text,
   },
   timeDash: {
+    fontFamily: FONTS.body,
     fontSize: FONT_SIZES.lg,
     fontWeight: FONT_WEIGHTS.bold,
     color: COLORS.textSecondary,
@@ -1268,32 +1339,38 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: SPACING.xs,
-    paddingHorizontal: SPACING.sm + 2,
-    paddingVertical: SPACING.sm,
-    borderRadius: RADIUS.sm,
+    paddingHorizontal: SPACING.md,
+    paddingVertical: SPACING.sm + 2,
+    borderRadius: RADIUS.md,
+    borderCurve: CORNER_CURVE,
     borderWidth: 1,
   },
   gpsButton: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: SPACING.xs,
-    paddingHorizontal: SPACING.sm + 2,
-    paddingVertical: SPACING.xs + 2,
-    borderRadius: RADIUS.sm,
-    borderWidth: 1,
-    borderColor: COLORS.primary,
-    backgroundColor: COLORS.surface,
+    height: SIZES.appleButtonSm,
+    paddingHorizontal: SPACING.md,
+    borderRadius: RADIUS.full,
+  },
+  gpsButtonTinted: {
+    backgroundColor: COLORS.iosTintedBg,
+  },
+  gpsButtonTintedPressed: {
+    backgroundColor: COLORS.iosTintedPressed,
   },
   gpsButtonText: {
+    fontFamily: FONTS.body,
     fontSize: FONT_SIZES.xs,
     fontWeight: FONT_WEIGHTS.bold,
   },
   miniMapWrapper: {
     width: '100%',
     height: 155,
-    borderRadius: RADIUS.sm,
+    borderRadius: RADIUS.lg,
+    borderCurve: CORNER_CURVE,
     overflow: 'hidden',
-    borderWidth: 1,
+    borderWidth: StyleSheet.hairlineWidth,
     borderColor: COLORS.border,
     marginTop: SPACING.sm,
     position: 'relative',
@@ -1305,16 +1382,20 @@ const styles = StyleSheet.create({
     position: 'absolute',
     top: SPACING.sm,
     right: SPACING.sm,
-    width: SIZES.mapCircleButton,
-    height: SIZES.mapCircleButton,
+    width: SIZES.appleButtonSm,
+    height: SIZES.appleButtonSm,
     borderRadius: RADIUS.sm,
+    borderCurve: CORNER_CURVE,
     backgroundColor: COLORS.surface,
-    borderWidth: 1,
-    borderColor: COLORS.border,
     justifyContent: 'center',
     alignItems: 'center',
+    ...APPLE_SHADOWS.floating,
+  },
+  expandMapButtonPressed: {
+    backgroundColor: COLORS.iosSecondaryFill,
   },
   mapHintText: {
+    fontFamily: FONTS.body,
     fontSize: FONT_SIZES.xs,
     color: COLORS.textSecondary,
     marginTop: SPACING.xs,
@@ -1322,7 +1403,8 @@ const styles = StyleSheet.create({
   photoPreviewContainer: {
     width: '100%',
     height: 150,
-    borderRadius: RADIUS.sm,
+    borderRadius: RADIUS.lg,
+    borderCurve: CORNER_CURVE,
     overflow: 'hidden',
     position: 'relative',
     marginBottom: SPACING.sm,
@@ -1342,17 +1424,19 @@ const styles = StyleSheet.create({
   photoEmptyBox: {
     width: '100%',
     height: 92,
-    borderRadius: RADIUS.sm,
-    backgroundColor: COLORS.background,
+    borderRadius: RADIUS.lg,
+    borderCurve: CORNER_CURVE,
+    backgroundColor: COLORS.iosSecondaryFill,
     borderWidth: 1,
     borderStyle: 'dashed',
-    borderColor: COLORS.border,
+    borderColor: COLORS.borderStrong,
     justifyContent: 'center',
     alignItems: 'center',
     gap: SPACING.xs,
     marginBottom: SPACING.sm,
   },
   photoEmptyText: {
+    fontFamily: FONTS.body,
     fontSize: FONT_SIZES.xs,
     fontWeight: FONT_WEIGHTS.medium,
     color: COLORS.textSecondary,
@@ -1367,22 +1451,27 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     gap: SPACING.xs,
-    height: SIZES.searchBarHeight - 4,
-    borderRadius: RADIUS.sm,
-    borderWidth: 1,
-    borderColor: COLORS.border,
-    backgroundColor: COLORS.background,
+    height: SIZES.appleButtonMd,
+    borderRadius: RADIUS.md,
+    borderCurve: CORNER_CURVE,
+    backgroundColor: COLORS.iosTintedBg,
+  },
+  photoActionBtnPressed: {
+    backgroundColor: COLORS.iosTintedPressed,
   },
   photoActionBtnText: {
-    fontSize: FONT_SIZES.xs,
+    fontFamily: FONTS.body,
+    fontSize: FONT_SIZES.sm,
     fontWeight: FONT_WEIGHTS.bold,
     color: COLORS.primary,
   },
   inputError: {
+    borderWidth: 1,
     borderColor: COLORS.danger,
     backgroundColor: COLORS.dangerBg,
   },
   errorText: {
+    fontFamily: FONTS.body,
     fontSize: FONT_SIZES.xs,
     fontWeight: FONT_WEIGHTS.detail,
     color: COLORS.danger,
@@ -1393,13 +1482,15 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: SPACING.sm,
     backgroundColor: COLORS.dangerBg,
-    borderRadius: RADIUS.sm,
+    borderRadius: RADIUS.lg,
+    borderCurve: CORNER_CURVE,
     padding: SPACING.md,
-    borderWidth: 1,
+    borderWidth: StyleSheet.hairlineWidth,
     borderColor: COLORS.danger,
   },
   submitErrorText: {
     flex: 1,
+    fontFamily: FONTS.body,
     fontSize: FONT_SIZES.sm,
     fontWeight: FONT_WEIGHTS.detail,
     color: COLORS.danger,
@@ -1411,33 +1502,41 @@ const styles = StyleSheet.create({
     paddingHorizontal: SPACING.md,
     paddingTop: SPACING.sm,
     backgroundColor: COLORS.surface,
-    borderTopWidth: 1,
+    borderTopWidth: StyleSheet.hairlineWidth,
     borderTopColor: COLORS.border,
   },
   cancelBottomButton: {
     flex: 1,
-    height: SIZES.bottomPillHeight - 4,
-    borderRadius: RADIUS.sm,
-    backgroundColor: COLORS.background,
-    borderWidth: 1,
-    borderColor: COLORS.border,
+    height: SIZES.appleButtonLg,
+    borderRadius: RADIUS.buttonLg,
+    borderCurve: CORNER_CURVE,
+    backgroundColor: COLORS.iosSecondaryFill,
     justifyContent: 'center',
     alignItems: 'center',
   },
+  cancelBottomButtonPressed: {
+    backgroundColor: COLORS.iosSecondaryFillPressed,
+  },
   cancelBottomButtonText: {
+    fontFamily: FONTS.body,
     fontSize: FONT_SIZES.md,
     fontWeight: FONT_WEIGHTS.bold,
     color: COLORS.text,
   },
   saveBottomButton: {
     flex: 1,
-    height: SIZES.bottomPillHeight - 4,
-    borderRadius: RADIUS.sm,
+    height: SIZES.appleButtonLg,
+    borderRadius: RADIUS.buttonLg,
+    borderCurve: CORNER_CURVE,
     backgroundColor: COLORS.primary,
     justifyContent: 'center',
     alignItems: 'center',
   },
+  saveBottomButtonPressed: {
+    backgroundColor: COLORS.primaryDark,
+  },
   saveBottomButtonText: {
+    fontFamily: FONTS.body,
     fontSize: FONT_SIZES.md,
     fontWeight: FONT_WEIGHTS.bold,
     color: COLORS.onPrimary,
@@ -1462,20 +1561,19 @@ const styles = StyleSheet.create({
     height: SIZES.headerCircleButton,
     borderRadius: RADIUS.full,
     backgroundColor: COLORS.surface,
-    borderWidth: 1,
-    borderColor: COLORS.border,
     justifyContent: 'center',
     alignItems: 'center',
+    ...APPLE_SHADOWS.floating,
   },
   fullMapHintPill: {
     backgroundColor: COLORS.surface,
     paddingHorizontal: SPACING.md,
     paddingVertical: SPACING.sm,
     borderRadius: RADIUS.full,
-    borderWidth: 1,
-    borderColor: COLORS.border,
+    ...APPLE_SHADOWS.floating,
   },
   fullMapHintText: {
+    fontFamily: FONTS.body,
     fontSize: FONT_SIZES.xs,
     fontWeight: FONT_WEIGHTS.detail,
     color: COLORS.text,
@@ -1483,22 +1581,24 @@ const styles = StyleSheet.create({
   fullMapMyLocationBtn: {
     position: 'absolute',
     right: SPACING.md,
-    width: SIZES.filterChipHeight,
-    height: SIZES.filterChipHeight,
+    width: SIZES.headerCircleButton,
+    height: SIZES.headerCircleButton,
     borderRadius: RADIUS.full,
     justifyContent: 'center',
     alignItems: 'center',
-    borderWidth: 1.5,
-    borderColor: COLORS.primary,
+    ...APPLE_SHADOWS.floating,
   },
   fullMapMyLocationIdle: {
     backgroundColor: COLORS.surface,
+  },
+  fullMapMyLocationActive: {
+    backgroundColor: COLORS.primary,
   },
   fullMapBottomBar: {
     paddingHorizontal: SPACING.md,
     paddingTop: SPACING.sm,
     backgroundColor: COLORS.surface,
-    borderTopWidth: 1,
+    borderTopWidth: StyleSheet.hairlineWidth,
     borderTopColor: COLORS.border,
   },
 });

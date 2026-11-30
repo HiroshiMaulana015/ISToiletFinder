@@ -1,4 +1,4 @@
-import React, { useMemo } from 'react';
+import React, { useMemo, useState } from 'react';
 import {
   View,
   Text,
@@ -6,11 +6,15 @@ import {
   FlatList,
   ActivityIndicator,
   TouchableOpacity,
+  Pressable,
 } from 'react-native';
 import { useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import {
+  APPLE_SHADOWS,
   COLORS,
+  CORNER_CURVE,
+  FONTS,
   FONT_SIZES,
   FONT_WEIGHTS,
   ICONS,
@@ -21,7 +25,7 @@ import {
 } from '../../constants/theme';
 import { useAppContext } from '../../context/AppContext';
 import { FilterBar } from '../../components/FilterBar';
-import { ToiletCard } from '../../components/ToiletCard';
+import { SwipeableToiletCard } from '../../components/SwipeableToiletCard';
 import { calculateDistanceKm } from '../../utils/location';
 import { ToiletWithTrust } from '../../types';
 
@@ -43,6 +47,8 @@ export default function ListScreen() {
     resetFilters,
     requestUserLocation,
   } = useAppContext();
+
+  const [selectedId, setSelectedId] = useState<string | null>(null);
 
   const referenceCoords = userLocation ?? {
     latitude: ISTANBUL_INITIAL_REGION.latitude,
@@ -98,7 +104,7 @@ export default function ListScreen() {
 
       <View style={styles.summaryBar}>
         <Text style={styles.summaryText}>
-          Showing {sortedToilets.length} of {toilets.length} toilets • Sorted by distance
+          Showing {sortedToilets.length} of {toilets.length} toilets • Tap to select, swipe left for details
         </Text>
       </View>
 
@@ -114,13 +120,15 @@ export default function ListScreen() {
             <Text style={styles.emptySubtitle}>
               Try turning off one of the filters above or reset all filters below.
             </Text>
-            <TouchableOpacity
-              style={styles.resetButton}
+            <Pressable
+              style={({ pressed }) => [
+                styles.resetButton,
+                pressed ? styles.resetButtonPressed : null,
+              ]}
               onPress={resetFilters}
-              activeOpacity={0.85}
             >
               <Text style={styles.resetButtonText}>Reset Filters</Text>
-            </TouchableOpacity>
+            </Pressable>
           </View>
         </View>
       ) : (
@@ -128,10 +136,19 @@ export default function ListScreen() {
           data={sortedToilets}
           keyExtractor={(item) => item.toilet.id}
           renderItem={({ item }) => (
-            <ToiletCard
+            <SwipeableToiletCard
               toilet={item.toilet}
               distanceKm={item.distanceKm}
-              onPress={() => router.push(`/toilet/${item.toilet.id}`)}
+              style={item.toilet.id === selectedId ? styles.selectedCard : undefined}
+              onPress={() =>
+                setSelectedId((prev) =>
+                  prev === item.toilet.id ? null : item.toilet.id
+                )
+              }
+              onSwipeLeftToDetail={() => {
+                setSelectedId(item.toilet.id);
+                router.push(`/toilet/${item.toilet.id}`);
+              }}
             />
           )}
           contentContainerStyle={styles.listContent}
@@ -155,6 +172,7 @@ const styles = StyleSheet.create({
   },
   loadingText: {
     marginTop: SPACING.sm,
+    fontFamily: FONTS.body,
     fontSize: FONT_SIZES.md,
     color: COLORS.textSecondary,
   },
@@ -170,6 +188,7 @@ const styles = StyleSheet.create({
   },
   permissionText: {
     flex: 1,
+    fontFamily: FONTS.body,
     fontSize: FONT_SIZES.xs,
     fontWeight: FONT_WEIGHTS.detail,
     color: COLORS.danger,
@@ -182,13 +201,20 @@ const styles = StyleSheet.create({
     borderBottomColor: COLORS.border,
   },
   summaryText: {
+    fontFamily: FONTS.body,
     fontSize: FONT_SIZES.xs,
     fontWeight: FONT_WEIGHTS.detail,
     color: COLORS.primary,
   },
   listContent: {
     padding: SPACING.md,
+    paddingBottom: SIZES.floatingTabBarClearance,
     gap: SPACING.sm,
+  },
+  selectedCard: {
+    backgroundColor: COLORS.cardPressed,
+    borderColor: COLORS.primary,
+    borderWidth: 1,
   },
   emptyContainer: {
     flex: 1,
@@ -198,14 +224,17 @@ const styles = StyleSheet.create({
   },
   emptyCard: {
     backgroundColor: COLORS.surface,
-    borderRadius: RADIUS.lg,
+    borderRadius: RADIUS.card,
+    borderCurve: CORNER_CURVE,
     padding: SPACING.lg,
     alignItems: 'center',
-    borderWidth: 1,
+    borderWidth: StyleSheet.hairlineWidth,
     borderColor: COLORS.border,
     width: '100%',
+    ...APPLE_SHADOWS.card,
   },
   emptyTitle: {
+    fontFamily: FONTS.display,
     fontSize: FONT_SIZES.lg,
     fontWeight: FONT_WEIGHTS.bold,
     color: COLORS.text,
@@ -213,6 +242,7 @@ const styles = StyleSheet.create({
     marginBottom: SPACING.xs,
   },
   emptySubtitle: {
+    fontFamily: FONTS.body,
     fontSize: FONT_SIZES.sm,
     color: COLORS.textSecondary,
     textAlign: 'center',
@@ -220,15 +250,19 @@ const styles = StyleSheet.create({
   },
   resetButton: {
     backgroundColor: COLORS.primary,
-    paddingVertical: SPACING.sm,
     paddingHorizontal: SPACING.lg,
     borderRadius: RADIUS.md,
-    minHeight: SIZES.mapCircleButton,
+    borderCurve: CORNER_CURVE,
+    height: SIZES.appleButtonMd,
     justifyContent: 'center',
     alignItems: 'center',
     width: '100%',
   },
+  resetButtonPressed: {
+    backgroundColor: COLORS.primaryDark,
+  },
   resetButtonText: {
+    fontFamily: FONTS.body,
     color: COLORS.onPrimary,
     fontSize: FONT_SIZES.md,
     fontWeight: FONT_WEIGHTS.detail,

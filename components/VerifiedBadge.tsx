@@ -1,7 +1,15 @@
 import React from 'react';
 import { View, Text, StyleSheet } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import { COLORS, FONT_SIZES, ICONS, RADIUS, SPACING } from '../constants/theme';
+import {
+  COLORS,
+  FONTS,
+  FONT_SIZES,
+  FONT_WEIGHTS,
+  ICONS,
+  RADIUS,
+  SPACING,
+} from '../constants/theme';
 import { ToiletTrustInfo } from '../types';
 
 interface VerifiedBadgeProps {
@@ -41,13 +49,14 @@ const styles = StyleSheet.create({
   badge: {
     flexDirection: 'row',
     alignItems: 'center',
-    gap: 4,
+    gap: SPACING.xs,
     paddingHorizontal: SPACING.sm,
-    paddingVertical: 4,
+    paddingVertical: SPACING.xs,
     borderRadius: RADIUS.full,
   },
   label: {
+    fontFamily: FONTS.body,
     fontSize: FONT_SIZES.xs,
-    fontWeight: '700',
+    fontWeight: FONT_WEIGHTS.bold,
   },
 });

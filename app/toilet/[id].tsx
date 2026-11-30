@@ -1,20 +1,24 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   View,
   Text,
   StyleSheet,
   ScrollView,
-  TouchableOpacity,
+  Pressable,
   TextInput,
   Image,
   Alert,
+  PanResponder,
 } from 'react-native';
 import MapView, { Marker } from 'react-native-maps';
 import { Stack, useLocalSearchParams, useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { FontAwesome, Ionicons } from '@expo/vector-icons';
 import {
+  APPLE_SHADOWS,
   COLORS,
+  CORNER_CURVE,
+  FONTS,
   FONT_SIZES,
   FONT_WEIGHTS,
   ICONS,
@@ -31,7 +35,6 @@ import { formatOpeningHours, isToiletOpenNow } from '../../utils/openingHours';
 import {
   calculateDistanceKm,
   formatDistance,
-  openToiletDirections,
 } from '../../utils/location';
 import { PaymentMethod } from '../../types';
 
@@ -45,6 +48,20 @@ export default function ToiletDetailScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const router = useRouter();
   const insets = useSafeAreaInsets();
+
+  // Swipe right anywhere on the detail page to navigate back
+  const swipeBackResponder = useRef(
+    PanResponder.create({
+      onMoveShouldSetPanResponder: (_, gestureState) =>
+        gestureState.dx > 25 &&
+        Math.abs(gestureState.dx) > Math.abs(gestureState.dy) * 1.5,
+      onPanResponderRelease: (_, gestureState) => {
+        if (gestureState.dx > 60) {
+          router.back();
+        }
+      },
+    })
+  ).current;
   const {
     toilets,
     reviews,
@@ -54,6 +71,7 @@ export default function ToiletDetailScreen() {
     userLocation,
     confirmToilet,
     saveReview,
+    openDirectionsForToilet,
   } = useAppContext();
 
   const toilet = useMemo(
@@ -176,7 +194,7 @@ export default function ToiletDetailScreen() {
   };
 
   const handleOpenDirections = async () => {
-    await openToiletDirections(toilet.latitude, toilet.longitude, toilet.name);
+    await openDirectionsForToilet(toilet);
   };
 
   const handleSuggestUpdate = () => {
@@ -187,8 +205,11 @@ export default function ToiletDetailScreen() {
   };
 
   return (
-    <View style={styles.screenContainer}>
-      <Stack.Screen options={{ headerShown: false }} />
+    <View
+      style={styles.screenContainer}
+      {...swipeBackResponder.panHandlers}
+    >
+      <Stack.Screen options={{ headerShown: false, gestureEnabled: true }} />
 
       <ScrollView
         style={styles.scrollView}
@@ -226,56 +247,67 @@ export default function ToiletDetailScreen() {
               { top: Math.max(insets.top, SPACING.md) },
             ]}
           >
-            <TouchableOpacity
-              style={styles.headerCircleBtn}
+            <Pressable
+              style={({ pressed }) => [
+                styles.headerCircleBtn,
+                pressed ? styles.headerCircleBtnPressed : null,
+              ]}
               onPress={() => router.back()}
               accessibilityLabel="Go back"
-              activeOpacity={0.85}
             >
               <Ionicons
                 name={ICONS.back.outline}
                 size={SIZES.cardTrustIcon}
                 color={COLORS.text}
               />
-            </TouchableOpacity>
+            </Pressable>
 
             <View style={styles.headerRightGroup}>
-              <TouchableOpacity
-                style={[
+              <Pressable
+                style={({ pressed }) => [
                   styles.headerCircleBtn,
-                  hasUserConfirmed ? styles.headerCircleBtnActive : null,
+                  hasUserConfirmed
+                    ? pressed
+                      ? styles.headerCircleBtnActivePressed
+                      : styles.headerCircleBtnActive
+                    : pressed
+                      ? styles.headerCircleBtnPressed
+                      : null,
                 ]}
                 onPress={handleConfirmExists}
                 accessibilityLabel="Confirm this toilet exists"
-                activeOpacity={0.85}
               >
                 <Ionicons
                   name={getIconName(ICONS.confirm, hasUserConfirmed)}
                   size={SIZES.cardTrustIcon}
                   color={hasUserConfirmed ? COLORS.onPrimary : COLORS.text}
                 />
-              </TouchableOpacity>
+              </Pressable>
 
-              <TouchableOpacity
-                style={styles.headerCircleBtn}
+              <Pressable
+                style={({ pressed }) => [
+                  styles.headerCircleBtn,
+                  pressed ? styles.headerCircleBtnPressed : null,
+                ]}
                 onPress={handleSuggestUpdate}
                 accessibilityLabel="Suggest an update"
-                activeOpacity={0.85}
               >
                 <Ionicons
                   name={ICONS.edit.outline}
                   size={SIZES.cardTrustIcon}
                   color={COLORS.text}
                 />
-              </TouchableOpacity>
+              </Pressable>
             </View>
           </View>
 
           {/* Bottom-Right Mini-Map Thumbnail */}
-          <TouchableOpacity
-            style={styles.miniMapCard}
+          <Pressable
+            style={({ pressed }) => [
+              styles.miniMapCard,
+              pressed ? styles.miniMapCardPressed : null,
+            ]}
             onPress={handleOpenDirections}
-            activeOpacity={0.9}
           >
             <MapView
               style={styles.miniMap}
@@ -292,10 +324,10 @@ export default function ToiletDetailScreen() {
                   latitude: toilet.latitude,
                   longitude: toilet.longitude,
                 }}
-                pinColor={isVerified ? COLORS.verified : COLORS.unverified}
+                pinColor={isOpen ? COLORS.verified : COLORS.danger}
               />
             </MapView>
-          </TouchableOpacity>
+          </Pressable>
         </View>
 
         {/* Overlapping Rounded White Content Sheet */}
@@ -421,10 +453,12 @@ export default function ToiletDetailScreen() {
                   : 'Public toilet in Istanbul. Help keep this information accurate by suggesting an update.'}
               </Text>
 
-              <TouchableOpacity
-                style={styles.suggestUpdateButton}
+              <Pressable
+                style={({ pressed }) => [
+                  styles.suggestUpdateButton,
+                  pressed ? styles.suggestUpdateButtonPressed : null,
+                ]}
                 onPress={handleSuggestUpdate}
-                activeOpacity={0.85}
               >
                 <Ionicons
                   name={ICONS.edit.outline}
@@ -434,7 +468,7 @@ export default function ToiletDetailScreen() {
                 <Text style={styles.suggestUpdateButtonText}>
                   Suggest an update
                 </Text>
-              </TouchableOpacity>
+              </Pressable>
             </View>
           </View>
 
@@ -464,15 +498,17 @@ export default function ToiletDetailScreen() {
               numberOfLines={3}
             />
 
-            <TouchableOpacity
-              style={styles.submitRatingButton}
+            <Pressable
+              style={({ pressed }) => [
+                styles.submitRatingButton,
+                pressed ? styles.submitRatingButtonPressed : null,
+              ]}
               onPress={handleSaveRating}
-              activeOpacity={0.85}
             >
               <Text style={styles.submitRatingText}>
                 {existingUserReview ? 'Update Rating' : 'Save Rating'}
               </Text>
-            </TouchableOpacity>
+            </Pressable>
           </View>
 
           <View style={styles.divider} />
@@ -518,10 +554,12 @@ export default function ToiletDetailScreen() {
           { paddingBottom: Math.max(insets.bottom, SPACING.md) },
         ]}
       >
-        <TouchableOpacity
-          style={styles.confirmGreyBottomButton}
+        <Pressable
+          style={({ pressed }) => [
+            styles.confirmGreyBottomButton,
+            pressed ? styles.confirmGreyBottomButtonPressed : null,
+          ]}
           onPress={handleConfirmExists}
-          activeOpacity={0.85}
         >
           <Ionicons
             name={getIconName(ICONS.confirm, hasUserConfirmed)}
@@ -531,12 +569,14 @@ export default function ToiletDetailScreen() {
           <Text style={styles.confirmGreyBottomButtonText}>
             {hasUserConfirmed ? 'Confirmed exists' : 'Confirm toilet'}
           </Text>
-        </TouchableOpacity>
+        </Pressable>
 
-        <TouchableOpacity
-          style={styles.directionsBlueBottomButton}
+        <Pressable
+          style={({ pressed }) => [
+            styles.directionsBlueBottomButton,
+            pressed ? styles.directionsBlueBottomButtonPressed : null,
+          ]}
           onPress={handleOpenDirections}
-          activeOpacity={0.85}
         >
           <Ionicons
             name={ICONS.location.filled}
@@ -544,7 +584,7 @@ export default function ToiletDetailScreen() {
             color={COLORS.onPrimary}
           />
           <Text style={styles.directionsBlueBottomButtonText}>Directions</Text>
-        </TouchableOpacity>
+        </Pressable>
       </View>
     </View>
   );
@@ -569,6 +609,7 @@ const styles = StyleSheet.create({
     padding: SPACING.lg,
   },
   notFoundTitle: {
+    fontFamily: FONTS.display,
     fontSize: FONT_SIZES.xl,
     fontWeight: FONT_WEIGHTS.bold,
     color: COLORS.text,
@@ -576,6 +617,7 @@ const styles = StyleSheet.create({
     marginBottom: SPACING.xs,
   },
   notFoundSubtitle: {
+    fontFamily: FONTS.body,
     fontSize: FONT_SIZES.md,
     color: COLORS.textSecondary,
     textAlign: 'center',
@@ -598,12 +640,14 @@ const styles = StyleSheet.create({
     backgroundColor: COLORS.primaryLight,
   },
   heroPlaceholderTitle: {
+    fontFamily: FONTS.display,
     fontSize: FONT_SIZES.md,
     fontWeight: FONT_WEIGHTS.bold,
     color: COLORS.textSecondary,
     marginTop: SPACING.xs,
   },
   heroPlaceholderSubtitle: {
+    fontFamily: FONTS.body,
     fontSize: FONT_SIZES.xs,
     color: COLORS.textMuted,
     textAlign: 'center',
@@ -629,12 +673,16 @@ const styles = StyleSheet.create({
     backgroundColor: COLORS.surface,
     justifyContent: 'center',
     alignItems: 'center',
-    borderWidth: 1,
-    borderColor: COLORS.border,
+    ...APPLE_SHADOWS.floating,
+  },
+  headerCircleBtnPressed: {
+    backgroundColor: COLORS.iosSecondaryFill,
   },
   headerCircleBtnActive: {
     backgroundColor: COLORS.primary,
-    borderColor: COLORS.primary,
+  },
+  headerCircleBtnActivePressed: {
+    backgroundColor: COLORS.primaryDark,
   },
   miniMapCard: {
     position: 'absolute',
@@ -642,30 +690,38 @@ const styles = StyleSheet.create({
     bottom: SPACING.xl + SPACING.xs,
     width: SIZES.miniMapSize,
     height: SIZES.miniMapSize,
-    borderRadius: RADIUS.md,
+    borderRadius: RADIUS.lg,
+    borderCurve: CORNER_CURVE,
     overflow: 'hidden',
     borderWidth: 2,
     borderColor: COLORS.surface,
     backgroundColor: COLORS.surface,
+    ...APPLE_SHADOWS.floating,
+  },
+  miniMapCardPressed: {
+    opacity: 0.9,
   },
   miniMap: {
     flex: 1,
   },
   sheetContainer: {
     backgroundColor: COLORS.surface,
-    borderTopLeftRadius: RADIUS.lg + SPACING.sm,
-    borderTopRightRadius: RADIUS.lg + SPACING.sm,
+    borderTopLeftRadius: RADIUS.sheet,
+    borderTopRightRadius: RADIUS.sheet,
+    borderCurve: CORNER_CURVE,
     marginTop: -SPACING.lg,
     paddingHorizontal: SPACING.lg,
     paddingTop: SPACING.lg,
   },
   titleText: {
+    fontFamily: FONTS.display,
     fontSize: FONT_SIZES.xxl,
     fontWeight: FONT_WEIGHTS.bold,
     color: COLORS.text,
     marginBottom: SPACING.xs,
   },
   addressText: {
+    fontFamily: FONTS.body,
     fontSize: FONT_SIZES.sm,
     fontWeight: FONT_WEIGHTS.medium,
     color: COLORS.textSecondary,
@@ -677,20 +733,22 @@ const styles = StyleSheet.create({
     gap: SPACING.sm,
   },
   ratingUnderAddressText: {
+    fontFamily: FONTS.body,
     fontSize: FONT_SIZES.sm,
     fontWeight: FONT_WEIGHTS.detail,
     color: COLORS.textSecondary,
   },
   divider: {
-    height: 1,
+    height: StyleSheet.hairlineWidth,
     backgroundColor: COLORS.border,
     marginVertical: SPACING.md,
   },
   unifiedDetailCard: {
     backgroundColor: COLORS.background,
-    borderRadius: RADIUS.md,
+    borderRadius: RADIUS.card,
+    borderCurve: CORNER_CURVE,
     padding: SPACING.md,
-    borderWidth: 1,
+    borderWidth: StyleSheet.hairlineWidth,
     borderColor: COLORS.border,
     marginBottom: SPACING.lg,
   },
@@ -700,16 +758,18 @@ const styles = StyleSheet.create({
     gap: SPACING.xs,
   },
   cardInnerDivider: {
-    height: 1,
+    height: StyleSheet.hairlineWidth,
     backgroundColor: COLORS.border,
     marginVertical: SPACING.sm + 2,
   },
   cardCategoryLabel: {
+    fontFamily: FONTS.body,
     fontSize: FONT_SIZES.xs,
     fontWeight: FONT_WEIGHTS.medium,
     color: COLORS.textSecondary,
   },
   cardMainValue: {
+    fontFamily: FONTS.body,
     fontSize: FONT_SIZES.md,
     fontWeight: FONT_WEIGHTS.bold,
     color: COLORS.text,
@@ -723,22 +783,24 @@ const styles = StyleSheet.create({
     marginTop: 2,
     paddingHorizontal: SPACING.sm + 2,
     paddingVertical: SPACING.xs,
-    borderRadius: RADIUS.sm,
-    borderWidth: 1,
-    borderColor: COLORS.primary,
-    backgroundColor: COLORS.surface,
+    borderRadius: RADIUS.xs,
+    borderCurve: CORNER_CURVE,
+    backgroundColor: COLORS.iosTintedBg,
   },
   cardPriceBadgeText: {
+    fontFamily: FONTS.body,
     fontSize: FONT_SIZES.sm,
     fontWeight: FONT_WEIGHTS.bold,
     color: COLORS.primary,
   },
   openStatusDownText: {
+    fontFamily: FONTS.body,
     fontSize: FONT_SIZES.sm,
     fontWeight: FONT_WEIGHTS.bold,
     marginTop: 2,
   },
   descriptionParagraph: {
+    fontFamily: FONTS.body,
     fontSize: FONT_SIZES.md,
     color: COLORS.text,
     lineHeight: FONT_SIZES.xl,
@@ -750,26 +812,31 @@ const styles = StyleSheet.create({
     gap: SPACING.xs,
     marginTop: SPACING.sm,
     paddingHorizontal: SPACING.md,
-    paddingVertical: SPACING.sm + 2,
-    borderRadius: RADIUS.sm,
-    borderWidth: 1,
-    borderColor: COLORS.primary,
-    backgroundColor: COLORS.surface,
+    height: SIZES.appleButtonMd,
+    borderRadius: RADIUS.md,
+    borderCurve: CORNER_CURVE,
+    backgroundColor: COLORS.iosTintedBg,
     width: '100%',
   },
+  suggestUpdateButtonPressed: {
+    backgroundColor: COLORS.iosTintedPressed,
+  },
   suggestUpdateButtonText: {
+    fontFamily: FONTS.body,
     fontSize: FONT_SIZES.sm,
     fontWeight: FONT_WEIGHTS.bold,
     color: COLORS.primary,
   },
   ratingFormBox: {
     backgroundColor: COLORS.background,
-    borderRadius: RADIUS.md,
+    borderRadius: RADIUS.card,
+    borderCurve: CORNER_CURVE,
     padding: SPACING.md,
-    borderWidth: 1,
+    borderWidth: StyleSheet.hairlineWidth,
     borderColor: COLORS.border,
   },
   sectionTitle: {
+    fontFamily: FONTS.display,
     fontSize: FONT_SIZES.lg,
     fontWeight: FONT_WEIGHTS.bold,
     color: COLORS.text,
@@ -782,15 +849,18 @@ const styles = StyleSheet.create({
     marginBottom: SPACING.md,
   },
   selectedStarsLabel: {
+    fontFamily: FONTS.display,
     fontSize: FONT_SIZES.lg,
     fontWeight: FONT_WEIGHTS.bold,
     color: COLORS.primary,
   },
   commentInput: {
+    fontFamily: FONTS.body,
     backgroundColor: COLORS.surface,
-    borderWidth: 1,
+    borderWidth: StyleSheet.hairlineWidth,
     borderColor: COLORS.border,
-    borderRadius: RADIUS.sm,
+    borderRadius: RADIUS.md,
+    borderCurve: CORNER_CURVE,
     padding: SPACING.md,
     fontSize: FONT_SIZES.sm,
     color: COLORS.text,
@@ -800,18 +870,24 @@ const styles = StyleSheet.create({
   },
   submitRatingButton: {
     width: '100%',
-    height: SIZES.searchBarHeight,
-    borderRadius: RADIUS.sm,
+    height: SIZES.appleButtonMd,
+    borderRadius: RADIUS.md,
+    borderCurve: CORNER_CURVE,
     justifyContent: 'center',
     alignItems: 'center',
     backgroundColor: COLORS.primary,
   },
+  submitRatingButtonPressed: {
+    backgroundColor: COLORS.primaryDark,
+  },
   submitRatingText: {
+    fontFamily: FONTS.body,
     fontSize: FONT_SIZES.sm,
     fontWeight: FONT_WEIGHTS.bold,
     color: COLORS.onPrimary,
   },
   emptyReviewsText: {
+    fontFamily: FONTS.bodyItalic,
     fontSize: FONT_SIZES.sm,
     color: COLORS.textSecondary,
   },
@@ -827,11 +903,13 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
   reviewAuthor: {
+    fontFamily: FONTS.body,
     fontSize: FONT_SIZES.sm,
     fontWeight: FONT_WEIGHTS.bold,
     color: COLORS.text,
   },
   reviewComment: {
+    fontFamily: FONTS.body,
     fontSize: FONT_SIZES.sm,
     color: COLORS.textSecondary,
   },
@@ -842,7 +920,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: SPACING.lg,
     paddingTop: SPACING.sm,
     backgroundColor: COLORS.surface,
-    borderTopWidth: 1,
+    borderTopWidth: StyleSheet.hairlineWidth,
     borderTopColor: COLORS.border,
   },
   confirmGreyBottomButton: {
@@ -851,13 +929,16 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     gap: SPACING.xs,
-    height: SIZES.bottomPillHeight,
-    borderRadius: RADIUS.sm,
-    backgroundColor: COLORS.background,
-    borderWidth: 1,
-    borderColor: COLORS.border,
+    height: SIZES.appleButtonLg,
+    borderRadius: RADIUS.buttonLg,
+    borderCurve: CORNER_CURVE,
+    backgroundColor: COLORS.iosSecondaryFill,
+  },
+  confirmGreyBottomButtonPressed: {
+    backgroundColor: COLORS.iosSecondaryFillPressed,
   },
   confirmGreyBottomButtonText: {
+    fontFamily: FONTS.body,
     fontSize: FONT_SIZES.md,
     fontWeight: FONT_WEIGHTS.bold,
     color: COLORS.text,
@@ -868,11 +949,16 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     gap: SPACING.xs,
-    height: SIZES.bottomPillHeight,
-    borderRadius: RADIUS.sm,
+    height: SIZES.appleButtonLg,
+    borderRadius: RADIUS.buttonLg,
+    borderCurve: CORNER_CURVE,
     backgroundColor: COLORS.primary,
   },
+  directionsBlueBottomButtonPressed: {
+    backgroundColor: COLORS.primaryDark,
+  },
   directionsBlueBottomButtonText: {
+    fontFamily: FONTS.body,
     fontSize: FONT_SIZES.md,
     fontWeight: FONT_WEIGHTS.bold,
     color: COLORS.onPrimary,

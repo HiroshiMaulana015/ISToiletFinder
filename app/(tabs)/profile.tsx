@@ -5,12 +5,15 @@ import {
   StyleSheet,
   ScrollView,
   TextInput,
-  TouchableOpacity,
+  Pressable,
 } from 'react-native';
 import { useRouter } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
 import {
+  APPLE_SHADOWS,
   COLORS,
+  CORNER_CURVE,
+  FONTS,
   FONT_SIZES,
   FONT_WEIGHTS,
   ICONS,
@@ -120,18 +123,20 @@ export default function ProfileScreen() {
                   <Text style={styles.displayNameText} numberOfLines={1}>
                     {currentUser.displayName}
                   </Text>
-                  <TouchableOpacity
-                    style={styles.editIconButton}
+                  <Pressable
+                    style={({ pressed }) => [
+                      styles.editIconButton,
+                      pressed ? styles.editIconButtonPressed : null,
+                    ]}
                     onPress={() => setIsEditingName(true)}
                     accessibilityLabel="Edit display name"
-                    activeOpacity={0.75}
                   >
                     <Ionicons
                       name={ICONS.edit.outline}
-                      size={SIZES.detailIcon + 2}
+                      size={SIZES.detailIcon}
                       color={COLORS.primary}
                     />
-                  </TouchableOpacity>
+                  </Pressable>
                 </View>
               ) : null}
             </View>
@@ -160,21 +165,25 @@ export default function ProfileScreen() {
               ) : null}
 
               <View style={styles.editButtonsRow}>
-                <TouchableOpacity
-                  style={styles.cancelBtn}
+                <Pressable
+                  style={({ pressed }) => [
+                    styles.cancelBtn,
+                    pressed ? styles.cancelBtnPressed : null,
+                  ]}
                   onPress={handleCancelEditName}
-                  activeOpacity={0.85}
                 >
                   <Text style={styles.cancelBtnText}>Cancel</Text>
-                </TouchableOpacity>
+                </Pressable>
 
-                <TouchableOpacity
-                  style={styles.saveBtn}
+                <Pressable
+                  style={({ pressed }) => [
+                    styles.saveBtn,
+                    pressed ? styles.saveBtnPressed : null,
+                  ]}
                   onPress={handleSaveName}
-                  activeOpacity={0.85}
                 >
                   <Text style={styles.saveBtnText}>Save</Text>
-                </TouchableOpacity>
+                </Pressable>
               </View>
             </View>
           ) : null}
@@ -254,14 +263,14 @@ export default function ProfileScreen() {
               if (myReview) actionTags.push(`Rated ${myReview.rating}★`);
 
               return (
-                <TouchableOpacity
+                <Pressable
                   key={toilet.id}
-                  style={[
+                  style={({ pressed }) => [
                     styles.contributedItem,
                     index > 0 ? styles.contributedItemBorder : null,
+                    pressed ? styles.contributedItemPressed : null,
                   ]}
                   onPress={() => router.push(`/toilet/${toilet.id}`)}
-                  activeOpacity={0.8}
                 >
                   <View style={styles.contributedTextCol}>
                     <View style={styles.contributedTitleRow}>
@@ -286,7 +295,7 @@ export default function ProfileScreen() {
                     size={SIZES.detailIcon}
                     color={COLORS.inactive}
                   />
-                </TouchableOpacity>
+                </Pressable>
               );
             })
           )}
@@ -307,14 +316,16 @@ const styles = StyleSheet.create({
   content: {
     padding: SPACING.md,
     gap: SPACING.md,
-    paddingBottom: SPACING.xl,
+    paddingBottom: SIZES.floatingTabBarClearance,
   },
   card: {
     backgroundColor: COLORS.surface,
-    borderRadius: RADIUS.md,
+    borderRadius: RADIUS.card,
+    borderCurve: CORNER_CURVE,
     padding: SPACING.md,
-    borderWidth: 1,
+    borderWidth: StyleSheet.hairlineWidth,
     borderColor: COLORS.border,
+    ...APPLE_SHADOWS.card,
   },
   avatarHeaderRow: {
     flexDirection: 'row',
@@ -325,7 +336,7 @@ const styles = StyleSheet.create({
     width: SIZES.bottomPillHeight + SPACING.sm,
     height: SIZES.bottomPillHeight + SPACING.sm,
     borderRadius: RADIUS.full,
-    backgroundColor: COLORS.primaryLight,
+    backgroundColor: COLORS.iosTintedBg,
     justifyContent: 'center',
     alignItems: 'center',
   },
@@ -334,6 +345,7 @@ const styles = StyleSheet.create({
     gap: 2,
   },
   profileLabel: {
+    fontFamily: FONTS.body,
     fontSize: FONT_SIZES.xs,
     fontWeight: FONT_WEIGHTS.medium,
     color: COLORS.textSecondary,
@@ -345,12 +357,21 @@ const styles = StyleSheet.create({
   },
   displayNameText: {
     flexShrink: 1,
+    fontFamily: FONTS.display,
     fontSize: FONT_SIZES.xl,
     fontWeight: FONT_WEIGHTS.bold,
     color: COLORS.text,
   },
   editIconButton: {
-    padding: SPACING.xs,
+    width: SIZES.appleButtonSm,
+    height: SIZES.appleButtonSm,
+    borderRadius: RADIUS.full,
+    backgroundColor: COLORS.iosTintedBg,
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  editIconButtonPressed: {
+    backgroundColor: COLORS.iosTintedPressed,
   },
   editNameBlock: {
     marginTop: SPACING.md,
@@ -359,18 +380,21 @@ const styles = StyleSheet.create({
     borderTopColor: COLORS.border,
   },
   inputLabel: {
+    fontFamily: FONTS.body,
     fontSize: FONT_SIZES.xs,
     fontWeight: FONT_WEIGHTS.detail,
     color: COLORS.textSecondary,
     marginBottom: SPACING.xs,
   },
   nameInput: {
-    backgroundColor: COLORS.background,
+    fontFamily: FONTS.body,
+    backgroundColor: COLORS.iosSecondaryFill,
     borderWidth: 1,
-    borderColor: COLORS.border,
-    borderRadius: RADIUS.sm,
+    borderColor: COLORS.transparent,
+    borderRadius: RADIUS.md,
+    borderCurve: CORNER_CURVE,
     paddingHorizontal: SPACING.md,
-    height: SIZES.searchBarHeight,
+    height: SIZES.appleButtonMd,
     fontSize: FONT_SIZES.md,
     color: COLORS.text,
   },
@@ -379,6 +403,7 @@ const styles = StyleSheet.create({
     backgroundColor: COLORS.dangerBg,
   },
   errorText: {
+    fontFamily: FONTS.body,
     fontSize: FONT_SIZES.xs,
     fontWeight: FONT_WEIGHTS.detail,
     color: COLORS.danger,
@@ -391,28 +416,36 @@ const styles = StyleSheet.create({
   },
   cancelBtn: {
     flex: 1,
-    height: SIZES.searchBarHeight,
-    borderRadius: RADIUS.sm,
-    backgroundColor: COLORS.background,
-    borderWidth: 1,
-    borderColor: COLORS.border,
+    height: SIZES.appleButtonMd,
+    borderRadius: RADIUS.md,
+    borderCurve: CORNER_CURVE,
+    backgroundColor: COLORS.iosSecondaryFill,
     justifyContent: 'center',
     alignItems: 'center',
   },
+  cancelBtnPressed: {
+    backgroundColor: COLORS.iosSecondaryFillPressed,
+  },
   cancelBtnText: {
+    fontFamily: FONTS.body,
     fontSize: FONT_SIZES.sm,
     fontWeight: FONT_WEIGHTS.bold,
     color: COLORS.text,
   },
   saveBtn: {
     flex: 1,
-    height: SIZES.searchBarHeight,
-    borderRadius: RADIUS.sm,
+    height: SIZES.appleButtonMd,
+    borderRadius: RADIUS.md,
+    borderCurve: CORNER_CURVE,
     backgroundColor: COLORS.primary,
     justifyContent: 'center',
     alignItems: 'center',
   },
+  saveBtnPressed: {
+    backgroundColor: COLORS.primaryDark,
+  },
   saveBtnText: {
+    fontFamily: FONTS.body,
     fontSize: FONT_SIZES.sm,
     fontWeight: FONT_WEIGHTS.bold,
     color: COLORS.onPrimary,
@@ -424,17 +457,19 @@ const styles = StyleSheet.create({
     marginBottom: SPACING.md,
   },
   sectionTitle: {
+    fontFamily: FONTS.display,
     fontSize: FONT_SIZES.lg,
     fontWeight: FONT_WEIGHTS.bold,
     color: COLORS.text,
   },
   totalBadge: {
-    backgroundColor: COLORS.primaryLight,
+    backgroundColor: COLORS.iosTintedBg,
     paddingHorizontal: SPACING.sm + 2,
     paddingVertical: SPACING.xs,
-    borderRadius: RADIUS.sm,
+    borderRadius: RADIUS.full,
   },
   totalBadgeText: {
+    fontFamily: FONTS.body,
     fontSize: FONT_SIZES.xs,
     fontWeight: FONT_WEIGHTS.bold,
     color: COLORS.primary,
@@ -445,21 +480,22 @@ const styles = StyleSheet.create({
   },
   statBox: {
     flex: 1,
-    backgroundColor: COLORS.background,
-    borderRadius: RADIUS.sm,
+    backgroundColor: COLORS.iosSecondaryFill,
+    borderRadius: RADIUS.md,
+    borderCurve: CORNER_CURVE,
     paddingVertical: SPACING.md,
     paddingHorizontal: SPACING.xs,
     alignItems: 'center',
-    borderWidth: 1,
-    borderColor: COLORS.border,
     gap: SPACING.xs,
   },
   statNumber: {
+    fontFamily: FONTS.display,
     fontSize: FONT_SIZES.xl,
     fontWeight: FONT_WEIGHTS.bold,
     color: COLORS.text,
   },
   statLabel: {
+    fontFamily: FONTS.body,
     fontSize: FONT_SIZES.xs,
     fontWeight: FONT_WEIGHTS.medium,
     color: COLORS.textSecondary,
@@ -472,12 +508,14 @@ const styles = StyleSheet.create({
     gap: SPACING.xs,
   },
   emptyTitle: {
+    fontFamily: FONTS.display,
     fontSize: FONT_SIZES.md,
     fontWeight: FONT_WEIGHTS.bold,
     color: COLORS.text,
     marginTop: SPACING.xs,
   },
   emptySubtitle: {
+    fontFamily: FONTS.body,
     fontSize: FONT_SIZES.xs,
     color: COLORS.textSecondary,
     textAlign: 'center',
@@ -488,10 +526,16 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'space-between',
     paddingVertical: SPACING.sm + 2,
+    paddingHorizontal: SPACING.xs,
+    borderRadius: RADIUS.xs,
+    borderCurve: CORNER_CURVE,
     gap: SPACING.sm,
   },
+  contributedItemPressed: {
+    backgroundColor: COLORS.iosSecondaryFill,
+  },
   contributedItemBorder: {
-    borderTopWidth: 1,
+    borderTopWidth: StyleSheet.hairlineWidth,
     borderTopColor: COLORS.border,
   },
   contributedTextCol: {
@@ -505,11 +549,13 @@ const styles = StyleSheet.create({
   },
   contributedName: {
     flexShrink: 1,
+    fontFamily: FONTS.body,
     fontSize: FONT_SIZES.sm,
     fontWeight: FONT_WEIGHTS.bold,
     color: COLORS.text,
   },
   contributedTags: {
+    fontFamily: FONTS.body,
     fontSize: FONT_SIZES.xs,
     color: COLORS.primary,
     fontWeight: FONT_WEIGHTS.medium,

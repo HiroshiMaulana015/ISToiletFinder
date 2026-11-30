@@ -15,6 +15,7 @@ import {
   getAllToiletsWithTrust,
   getAllUsers,
   getCurrentUser,
+  incrementToiletDirectionClicks,
   initDatabase,
   insertToilet,
   updateToilet,
@@ -30,7 +31,7 @@ import {
   User,
 } from '../types';
 import { ToiletFilters } from '../components/FilterBar';
-import { UserCoordinates } from '../utils/location';
+import { openToiletDirections, UserCoordinates } from '../utils/location';
 import { isToiletOpenNow } from '../utils/openingHours';
 
 const INITIAL_FILTERS: ToiletFilters = {
@@ -63,6 +64,11 @@ interface AppContextValue {
   saveReview: (toiletId: string, rating: number, comment?: string) => Promise<void>;
   confirmToilet: (toiletId: string) => Promise<void>;
   updateDisplayName: (displayName: string) => Promise<void>;
+  openDirectionsForToilet: (
+    toilet: Pick<ToiletWithTrust, 'id' | 'latitude' | 'longitude' | 'name'>
+  ) => Promise<void>;
+  pendingNearMeActivation: boolean;
+  setPendingNearMeActivation: (active: boolean) => void;
 }
 
 const AppContext = createContext<AppContextValue | undefined>(undefined);
@@ -85,6 +91,8 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   const [filters, setFilters] = useState<ToiletFilters>(INITIAL_FILTERS);
 
   const [selectedToiletId, setSelectedToiletId] = useState<string | null>(null);
+  const [pendingNearMeActivation, setPendingNearMeActivation] =
+    useState<boolean>(false);
   const [toastMessage, setToastMessage] = useState<string | null>(null);
   const toastTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
@@ -235,6 +243,17 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     [currentUser.id, refreshData]
   );
 
+  const openDirectionsForToilet = useCallback(
+    async (
+      toilet: Pick<ToiletWithTrust, 'id' | 'latitude' | 'longitude' | 'name'>
+    ): Promise<void> => {
+      await incrementToiletDirectionClicks(toilet.id);
+      await refreshData();
+      await openToiletDirections(toilet.latitude, toilet.longitude, toilet.name);
+    },
+    [refreshData]
+  );
+
   return (
     <AppContext.Provider
       value={{
@@ -261,6 +280,9 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         saveReview,
         confirmToilet,
         updateDisplayName,
+        openDirectionsForToilet,
+        pendingNearMeActivation,
+        setPendingNearMeActivation,
       }}
     >
       {children}

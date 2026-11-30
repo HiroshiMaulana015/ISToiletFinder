@@ -1,4 +1,4 @@
-// Core data models for Tuvalet Bul.
+// Core data models for Toilet Finder.
 
 export type PaymentMethod = 'istanbulkart' | 'bankcard' | 'cash';
 
@@ -28,6 +28,7 @@ export interface Toilet {
   types: ToiletTypes;
   description?: string;
   photoUri?: string;
+  directionClicks: number;
   createdBy: string;
   createdAt: string;
   updatedAt: string;

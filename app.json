@@ -1,10 +1,10 @@
 {
   "expo": {
-    "name": "Tuvalet Bul",
-    "slug": "tuvalet-bul",
+    "name": "Toilet Finder",
+    "slug": "toilet-finder",
     "version": "1.0.0",
     "orientation": "portrait",
-    "scheme": "tuvaletbul",
+    "scheme": "toiletfinder",
     "userInterfaceStyle": "light",
     "newArchEnabled": true,
     "splash": {
@@ -14,9 +14,9 @@
     "ios": {
       "supportsTablet": false,
       "infoPlist": {
-        "NSLocationWhenInUseUsageDescription": "Tuvalet Bul uses your location to show nearby public toilets in Istanbul.",
-        "NSPhotoLibraryUsageDescription": "Tuvalet Bul lets you attach a photo when adding or updating a toilet.",
-        "NSCameraUsageDescription": "Tuvalet Bul lets you take a photo when adding or updating a toilet."
+        "NSLocationWhenInUseUsageDescription": "Toilet Finder uses your location to show nearby public toilets in Istanbul.",
+        "NSPhotoLibraryUsageDescription": "Toilet Finder lets you attach a photo when adding or updating a toilet.",
+        "NSCameraUsageDescription": "Toilet Finder lets you take a photo when adding or updating a toilet."
       }
     },
     "android": {
@@ -31,16 +31,17 @@
       [
         "expo-location",
         {
-          "locationAlwaysAndWhenInUsePermission": "Tuvalet Bul uses your location to show nearby public toilets in Istanbul."
+          "locationAlwaysAndWhenInUsePermission": "Toilet Finder uses your location to show nearby public toilets in Istanbul."
         }
       ],
       [
         "expo-image-picker",
         {
-          "photosPermission": "Tuvalet Bul lets you attach a photo when adding or updating a toilet."
+          "photosPermission": "Toilet Finder lets you attach a photo when adding or updating a toilet."
         }
       ],
-      "expo-status-bar"
+      "expo-status-bar",
+      "expo-font"
     ]
   }
 }

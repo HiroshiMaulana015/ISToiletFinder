@@ -1,17 +1,22 @@
 import React from 'react';
-import { View, Text, StyleSheet, TouchableOpacity } from 'react-native';
-import { FontAwesome, Ionicons } from '@expo/vector-icons';
 import {
+  View,
+  Text,
+  StyleSheet,
+  Pressable,
+  ScrollView,
+} from 'react-native';
+import { FontAwesome } from '@expo/vector-icons';
+import {
+  APPLE_SHADOWS,
   COLORS,
+  FONTS,
   FONT_SIZES,
   FONT_WEIGHTS,
-  ICONS,
   RADIUS,
   SIZES,
   SPACING,
-  ToggleIconPair,
   WHEELCHAIR_ICON,
-  getIconName,
 } from '../constants/theme';
 
 export interface ToiletFilters {
@@ -29,19 +34,17 @@ interface FilterBarProps {
 interface FilterChipConfig {
   key: keyof ToiletFilters;
   label: string;
-  iconPair: ToggleIconPair;
-  useWheelchairIcon?: boolean;
+  showWheelchairIcon?: boolean;
 }
 
 const FILTER_CHIPS: FilterChipConfig[] = [
-  { key: 'freeOnly', label: 'Free', iconPair: ICONS.free },
+  { key: 'openNowOnly', label: 'Open now' },
+  { key: 'freeOnly', label: 'Free' },
   {
     key: 'accessibleOnly',
     label: 'Accessible',
-    iconPair: ICONS.accessible,
-    useWheelchairIcon: true,
+    showWheelchairIcon: true,
   },
-  { key: 'openNowOnly', label: 'Open now', iconPair: ICONS.openNow },
 ];
 
 export function FilterBar({
@@ -51,34 +54,43 @@ export function FilterBar({
 }: FilterBarProps) {
   return (
     <View style={floating ? styles.floatingWrapper : styles.barWrapper}>
-      <View style={styles.chipsRow}>
+      <ScrollView
+        horizontal
+        showsHorizontalScrollIndicator={false}
+        contentContainerStyle={styles.chipsRow}
+        keyboardShouldPersistTaps="handled"
+      >
         {FILTER_CHIPS.map((chip) => {
           const isSelected = filters[chip.key];
           const iconColor = isSelected ? COLORS.onPrimary : COLORS.inactive;
 
           return (
-            <TouchableOpacity
+            <Pressable
               key={chip.key}
-              style={[
+              style={({ pressed }) => [
                 styles.chip,
-                isSelected ? styles.chipActive : styles.chipInactive,
+                floating ? APPLE_SHADOWS.floating : null,
+                isSelected
+                  ? pressed
+                    ? styles.chipActivePressed
+                    : styles.chipActive
+                  : floating
+                    ? pressed
+                      ? styles.chipFloatingPressed
+                      : styles.chipFloating
+                    : pressed
+                      ? styles.chipDockedPressed
+                      : styles.chipDocked,
               ]}
               onPress={() => onToggleFilter(chip.key)}
-              activeOpacity={0.85}
             >
-              {chip.useWheelchairIcon ? (
+              {chip.showWheelchairIcon ? (
                 <FontAwesome
                   name={WHEELCHAIR_ICON}
                   size={SIZES.filterChipIcon}
                   color={iconColor}
                 />
-              ) : (
-                <Ionicons
-                  name={getIconName(chip.iconPair, isSelected)}
-                  size={SIZES.filterChipIcon}
-                  color={iconColor}
-                />
-              )}
+              ) : null}
               <Text
                 style={[
                   styles.chipText,
@@ -88,10 +100,10 @@ export function FilterBar({
               >
                 {chip.label}
               </Text>
-            </TouchableOpacity>
+            </Pressable>
           );
         })}
-      </View>
+      </ScrollView>
     </View>
   );
 }
@@ -105,35 +117,44 @@ const styles = StyleSheet.create({
     borderBottomColor: COLORS.border,
   },
   floatingWrapper: {
-    width: '100%',
+    alignItems: 'flex-start',
+    flexShrink: 1,
   },
   chipsRow: {
     flexDirection: 'row',
     alignItems: 'center',
-    width: '100%',
     gap: SPACING.filterChipGap,
   },
   chip: {
-    flex: 1,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
     gap: SPACING.xs,
     height: SIZES.filterChipHeight,
-    paddingHorizontal: SPACING.filterChipPaddingH,
+    paddingHorizontal: SPACING.md,
     paddingVertical: SPACING.filterChipPaddingV,
     borderRadius: RADIUS.full,
-    borderWidth: 1,
   },
   chipActive: {
     backgroundColor: COLORS.primary,
-    borderColor: COLORS.primary,
   },
-  chipInactive: {
+  chipActivePressed: {
+    backgroundColor: COLORS.primaryDark,
+  },
+  chipFloating: {
     backgroundColor: COLORS.surface,
-    borderColor: COLORS.border,
+  },
+  chipFloatingPressed: {
+    backgroundColor: COLORS.iosSecondaryFill,
+  },
+  chipDocked: {
+    backgroundColor: COLORS.iosSecondaryFill,
+  },
+  chipDockedPressed: {
+    backgroundColor: COLORS.iosSecondaryFillPressed,
   },
   chipText: {
+    fontFamily: FONTS.body,
     fontSize: FONT_SIZES.filterChip,
     fontWeight: FONT_WEIGHTS.detail,
   },

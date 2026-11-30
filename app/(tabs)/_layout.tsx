@@ -1,35 +1,43 @@
 import React from 'react';
 import { Tabs } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
-import { COLORS, FONT_SIZES, ICONS } from '../../constants/theme';
+import {
+  COLORS,
+  DEFAULT_TAB_BAR_STYLE,
+  FONTS,
+  FONT_SIZES,
+  FONT_WEIGHTS,
+  ICONS,
+} from '../../constants/theme';
+import { FloatingTabBar } from '../../components/FloatingTabBar';
 
 export default function TabsLayout() {
   return (
     <Tabs
+      tabBar={(props) => <FloatingTabBar {...props} />}
       screenOptions={{
         headerStyle: { backgroundColor: COLORS.primary },
         headerTintColor: COLORS.onPrimary,
-        headerTitleStyle: { fontWeight: '700', fontSize: FONT_SIZES.lg },
+        headerTitleStyle: {
+          fontFamily: FONTS.display,
+          fontWeight: FONT_WEIGHTS.bold,
+          fontSize: FONT_SIZES.headerTitle,
+        },
         tabBarActiveTintColor: COLORS.primary,
         tabBarInactiveTintColor: COLORS.inactive,
-        tabBarStyle: {
-          backgroundColor: COLORS.surface,
-          borderTopColor: COLORS.border,
-          height: 62,
-          paddingBottom: 8,
-          paddingTop: 6,
-        },
+        tabBarStyle: DEFAULT_TAB_BAR_STYLE,
         tabBarLabelStyle: {
-          fontSize: FONT_SIZES.xs,
-          fontWeight: '600',
+          fontFamily: FONTS.body,
+          fontSize: FONT_SIZES.tabLabel,
+          fontWeight: FONT_WEIGHTS.detail,
         },
       }}
     >
       <Tabs.Screen
-        name="index"
+        name="map"
         options={{
           title: 'Map',
-          headerTitle: 'Tuvalet Bul • Istanbul',
+          headerShown: false,
           tabBarIcon: ({ focused, size }) => (
             <Ionicons
               name={focused ? ICONS.map.filled : ICONS.map.outline}

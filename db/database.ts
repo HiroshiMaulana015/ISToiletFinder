@@ -34,6 +34,7 @@ interface ToiletRow {
   types: string;
   description: string | null;
   photoUri: string | null;
+  directionClicks: number | null;
   createdBy: string;
   createdAt: string;
   updatedAt: string;
@@ -82,6 +83,7 @@ export async function initDatabase(): Promise<void> {
       types TEXT NOT NULL,
       description TEXT,
       photoUri TEXT,
+      directionClicks INTEGER NOT NULL DEFAULT 0,
       createdBy TEXT NOT NULL,
       createdAt TEXT NOT NULL,
       updatedAt TEXT NOT NULL
@@ -106,6 +108,25 @@ export async function initDatabase(): Promise<void> {
     );
   `);
 
+  const columns = await db.getAllAsync<{ name: string }>(
+    'PRAGMA table_info(toilets)'
+  );
+  const hasDirectionClicks = columns.some(
+    (col) => col.name === 'directionClicks'
+  );
+  if (!hasDirectionClicks) {
+    await db.execAsync(
+      'ALTER TABLE toilets ADD COLUMN directionClicks INTEGER NOT NULL DEFAULT 0'
+    );
+    for (const seedToilet of SEED_TOILETS) {
+      await db.runAsync(
+        'UPDATE toilets SET directionClicks = ? WHERE id = ?',
+        seedToilet.directionClicks,
+        seedToilet.id
+      );
+    }
+  }
+
   const countRow = await db.getFirstAsync<{ count: number }>(
     'SELECT COUNT(*) as count FROM toilets'
   );
@@ -129,8 +150,8 @@ async function seedInitialData(db: SQLite.SQLiteDatabase): Promise<void> {
       `INSERT OR IGNORE INTO toilets (
         id, name, latitude, longitude, address, isFree, price,
         paymentMethods, openingHours, types, description, photoUri,
-        createdBy, createdAt, updatedAt
-      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        directionClicks, createdBy, createdAt, updatedAt
+      ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       toilet.id,
       toilet.name,
       toilet.latitude,
@@ -143,6 +164,7 @@ async function seedInitialData(db: SQLite.SQLiteDatabase): Promise<void> {
       JSON.stringify(toilet.types),
       toilet.description ?? null,
       toilet.photoUri ?? null,
+      toilet.directionClicks,
       toilet.createdBy,
       toilet.createdAt,
       toilet.updatedAt
@@ -188,6 +210,7 @@ function mapRowToToilet(row: ToiletRow): Toilet {
     types: JSON.parse(row.types) as ToiletTypes,
     description: row.description ?? undefined,
     photoUri: row.photoUri ?? undefined,
+    directionClicks: row.directionClicks ?? 0,
     createdBy: row.createdBy,
     createdAt: row.createdAt,
     updatedAt: row.updatedAt,
@@ -265,8 +288,8 @@ export async function insertToilet(
     `INSERT INTO toilets (
       id, name, latitude, longitude, address, isFree, price,
       paymentMethods, openingHours, types, description, photoUri,
-      createdBy, createdAt, updatedAt
-    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      directionClicks, createdBy, createdAt, updatedAt
+    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
     id,
     input.name.trim(),
     input.latitude,
@@ -279,12 +302,23 @@ export async function insertToilet(
     JSON.stringify(input.types),
     input.description?.trim() || null,
     input.photoUri || null,
+    0,
     createdBy,
     now,
     now
   );
 
   return id;
+}
+
+export async function incrementToiletDirectionClicks(
+  toiletId: string
+): Promise<void> {
+  const db = await getDatabase();
+  await db.runAsync(
+    'UPDATE toilets SET directionClicks = COALESCE(directionClicks, 0) + 1 WHERE id = ?',
+    toiletId
+  );
 }
 
 export async function updateToilet(

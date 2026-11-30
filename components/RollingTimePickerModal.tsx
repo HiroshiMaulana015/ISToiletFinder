@@ -3,6 +3,7 @@ import {
   Modal,
   NativeScrollEvent,
   NativeSyntheticEvent,
+  Pressable,
   ScrollView,
   StyleSheet,
   Text,
@@ -11,6 +12,8 @@ import {
 } from 'react-native';
 import {
   COLORS,
+  CORNER_CURVE,
+  FONTS,
   FONT_SIZES,
   FONT_WEIGHTS,
   RADIUS,
@@ -145,6 +148,7 @@ export function RollingTimePickerModal({
     >
       <View style={styles.backdrop}>
         <View style={styles.sheet}>
+          <View style={styles.grabber} />
           <Text style={styles.title}>{title}</Text>
           <Text style={styles.subtitle}>
             Scroll up or down to choose the hour and minute
@@ -230,21 +234,25 @@ export function RollingTimePickerModal({
           </View>
 
           <View style={styles.buttonsRow}>
-            <TouchableOpacity
-              style={styles.cancelButton}
+            <Pressable
+              style={({ pressed }) => [
+                styles.cancelButton,
+                pressed ? styles.cancelButtonPressed : null,
+              ]}
               onPress={onClose}
-              activeOpacity={0.85}
             >
               <Text style={styles.cancelButtonText}>Cancel</Text>
-            </TouchableOpacity>
+            </Pressable>
 
-            <TouchableOpacity
-              style={styles.doneButton}
+            <Pressable
+              style={({ pressed }) => [
+                styles.doneButton,
+                pressed ? styles.doneButtonPressed : null,
+              ]}
               onPress={handleConfirmPress}
-              activeOpacity={0.85}
             >
               <Text style={styles.doneButtonText}>Done</Text>
-            </TouchableOpacity>
+            </Pressable>
           </View>
         </View>
       </View>
@@ -260,17 +268,30 @@ const styles = StyleSheet.create({
   },
   sheet: {
     backgroundColor: COLORS.surface,
-    borderTopLeftRadius: RADIUS.lg,
-    borderTopRightRadius: RADIUS.lg,
-    padding: SPACING.lg,
+    borderTopLeftRadius: RADIUS.sheet,
+    borderTopRightRadius: RADIUS.sheet,
+    borderCurve: CORNER_CURVE,
+    paddingTop: SPACING.sm + 2,
+    paddingHorizontal: SPACING.lg,
+    paddingBottom: SPACING.lg,
+  },
+  grabber: {
+    width: SIZES.sheetGrabberWidth,
+    height: SIZES.sheetGrabberHeight,
+    borderRadius: RADIUS.full,
+    backgroundColor: COLORS.iosGrabber,
+    alignSelf: 'center',
+    marginBottom: SPACING.md,
   },
   title: {
+    fontFamily: FONTS.display,
     fontSize: FONT_SIZES.lg,
     fontWeight: FONT_WEIGHTS.bold,
     color: COLORS.text,
     textAlign: 'center',
   },
   subtitle: {
+    fontFamily: FONTS.body,
     fontSize: FONT_SIZES.xs,
     color: COLORS.textSecondary,
     textAlign: 'center',
@@ -291,11 +312,9 @@ const styles = StyleSheet.create({
     right: SPACING.lg,
     top: VERTICAL_PADDING,
     height: ITEM_HEIGHT,
-    backgroundColor: COLORS.primaryLight,
+    backgroundColor: COLORS.iosSecondaryFill,
     borderRadius: RADIUS.sm,
-    borderTopWidth: 1,
-    borderBottomWidth: 1,
-    borderColor: COLORS.primary,
+    borderCurve: CORNER_CURVE,
   },
   wheelColumn: {
     width: SIZES.miniMapSize,
@@ -310,6 +329,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
   wheelItemText: {
+    fontFamily: FONTS.display,
     fontSize: FONT_SIZES.xl,
   },
   wheelItemTextSelected: {
@@ -321,6 +341,7 @@ const styles = StyleSheet.create({
     fontWeight: FONT_WEIGHTS.medium,
   },
   colonSeparator: {
+    fontFamily: FONTS.display,
     fontSize: FONT_SIZES.xl,
     fontWeight: FONT_WEIGHTS.bold,
     color: COLORS.primary,
@@ -332,28 +353,36 @@ const styles = StyleSheet.create({
   },
   cancelButton: {
     flex: 1,
-    height: SIZES.bottomPillHeight - 4,
-    borderRadius: RADIUS.sm,
-    backgroundColor: COLORS.background,
-    borderWidth: 1,
-    borderColor: COLORS.border,
+    height: SIZES.appleButtonLg,
+    borderRadius: RADIUS.buttonLg,
+    borderCurve: CORNER_CURVE,
+    backgroundColor: COLORS.iosSecondaryFill,
     justifyContent: 'center',
     alignItems: 'center',
   },
+  cancelButtonPressed: {
+    backgroundColor: COLORS.iosSecondaryFillPressed,
+  },
   cancelButtonText: {
+    fontFamily: FONTS.body,
     fontSize: FONT_SIZES.md,
     fontWeight: FONT_WEIGHTS.bold,
     color: COLORS.text,
   },
   doneButton: {
     flex: 1,
-    height: SIZES.bottomPillHeight - 4,
-    borderRadius: RADIUS.sm,
+    height: SIZES.appleButtonLg,
+    borderRadius: RADIUS.buttonLg,
+    borderCurve: CORNER_CURVE,
     backgroundColor: COLORS.primary,
     justifyContent: 'center',
     alignItems: 'center',
   },
+  doneButtonPressed: {
+    backgroundColor: COLORS.primaryDark,
+  },
   doneButtonText: {
+    fontFamily: FONTS.body,
     fontSize: FONT_SIZES.md,
     fontWeight: FONT_WEIGHTS.bold,
     color: COLORS.onPrimary,

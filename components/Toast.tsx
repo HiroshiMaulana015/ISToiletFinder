@@ -1,7 +1,17 @@
 import React from 'react';
 import { View, Text, StyleSheet } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import { COLORS, FONT_SIZES, ICONS, RADIUS, SPACING } from '../constants/theme';
+import {
+  APPLE_SHADOWS,
+  COLORS,
+  CORNER_CURVE,
+  FONTS,
+  FONT_SIZES,
+  FONT_WEIGHTS,
+  ICONS,
+  RADIUS,
+  SPACING,
+} from '../constants/theme';
 
 interface ToastProps {
   message: string | null;
@@ -42,18 +52,16 @@ const styles = StyleSheet.create({
     backgroundColor: COLORS.primary,
     paddingHorizontal: SPACING.md,
     paddingVertical: SPACING.sm + 2,
-    borderRadius: RADIUS.md,
+    borderRadius: RADIUS.lg,
+    borderCurve: CORNER_CURVE,
     width: '100%',
-    elevation: 5,
-    shadowColor: COLORS.text,
-    shadowOffset: { width: 0, height: 2 },
-    shadowOpacity: 0.2,
-    shadowRadius: 4,
+    ...APPLE_SHADOWS.floating,
   },
   text: {
     flex: 1,
+    fontFamily: FONTS.body,
     color: COLORS.onPrimary,
     fontSize: FONT_SIZES.sm,
-    fontWeight: '700',
+    fontWeight: FONT_WEIGHTS.bold,
   },
 });

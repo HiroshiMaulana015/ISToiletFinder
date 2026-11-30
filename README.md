@@ -1,6 +1,6 @@
-# Tuvalet Bul – Public Toilet Finder for Istanbul
+# Toilet Finder – Public Toilet Finder for Istanbul
 
-**Tuvalet Bul** is a mobile application built with React Native, Expo, and TypeScript that helps tourists, commuters, and people with accessibility needs quickly locate trustworthy public toilets across Istanbul. Like a dedicated map for public restrooms, it shows entry fees (Free or TRY), accepted payment methods (`Istanbulkart`, `Bank Card`, `Cash`), opening hours, available cabin types (`Sit`, `Squat`, `Urinal`, `Wheelchair Accessible`), photos, and community verification status—all persisted locally on the device using SQLite.
+**Toilet Finder** is a mobile application built with React Native, Expo, and TypeScript that helps tourists, commuters, and people with accessibility needs quickly locate trustworthy public toilets across Istanbul. Like a dedicated map for public restrooms, it shows entry fees (Free or TRY), accepted payment methods (`Istanbulkart`, `Bank Card`, `Cash`), opening hours, available cabin types (`Sit`, `Squat`, `Urinal`, `Wheelchair Accessible`), photos, and community verification status—all persisted locally on the device using SQLite.
 
 ---
 
@@ -13,7 +13,7 @@
 - **Photos:** `expo-image-picker` (gallery & camera photo attachment)
 - **Local Persistence:** `expo-sqlite` (`tuvalet_bul.db` — data survives app restarts)
 - **State Management:** React Hooks & Context API (`AppContext` — no Redux)
-- **Icons:** `@expo/vector-icons` (`Ionicons` & `FontAwesome`)
+- **Icons & Typography:** `@expo/vector-icons` (`Ionicons` & `FontAwesome`), **Unbounded** & **DM Sans** (`expo-font`)
 
 ---
 
@@ -64,7 +64,7 @@
 ## List of Screens
 
 1. **Map Screen (`app/(tabs)/index.tsx`)**  
-   Interactive map of Istanbul displaying color-coded markers (green = Verified, amber = Unverified), shared top filter buttons (`Free`, `Accessible`, `Open now`), a floating my-location button, and a slide-up summary card with quick native map directions.
+   Interactive map of Istanbul displaying custom markers (green = Open, red = Closed; outline when idle, enlarged filled badge when selected), a 500 m radius circle around the user's location, shared top filter buttons (`Open now`, `Free`, `Accessible`), a floating my-location button, and a dismissible slide-up summary card that hides the bottom tab bar while active.
 
 2. **List Screen (`app/(tabs)/list.tsx`)**  
    Displays public toilets sorted from nearest to farthest using the Haversine formula, paired with the shared `Free`, `Accessible`, and `Open now` filters and a clear reset state when no toilets match.
