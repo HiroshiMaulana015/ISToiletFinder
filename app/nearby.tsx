@@ -4,7 +4,6 @@ import {
   Text,
   StyleSheet,
   FlatList,
-  Pressable,
 } from 'react-native';
 import MapView, { Circle } from 'react-native-maps';
 import { useLocalSearchParams, useRouter } from 'expo-router';
@@ -83,11 +82,6 @@ export default function NearbyToiletsScreen() {
     maxRadiusKm,
   ]);
 
-  const selectedNearbyItem = useMemo(
-    () => nearbyToilets.find((item) => item.toilet.id === selectedId) ?? null,
-    [nearbyToilets, selectedId]
-  );
-
   useEffect(() => {
     if (!routeSelectedId) return;
     setSelectedId(routeSelectedId);
@@ -148,7 +142,7 @@ export default function NearbyToiletsScreen() {
                 longitude: userLocation.longitude,
               }}
               radius={USER_LOCATION_RADIUS_METERS}
-              strokeWidth={1.5}
+              strokeWidth={2}
               strokeColor={COLORS.radiusStroke}
               fillColor={COLORS.radiusFill}
             />
@@ -206,36 +200,19 @@ export default function NearbyToiletsScreen() {
                 setSelectedId(item.toilet.id);
                 router.push(`/toilet/${item.toilet.id}`);
               }}
+              onPressDirections={
+                item.toilet.id === selectedId
+                  ? () => openDirectionsForToilet(item.toilet)
+                  : undefined
+              }
             />
           )}
-          contentContainerStyle={styles.listContent}
-        />
-      )}
-
-      {/* Bottom Directions Button (appears when one of the cards is pressed/selected) */}
-      {selectedNearbyItem ? (
-        <View
-          style={[
-            styles.bottomDirectionsBar,
+          contentContainerStyle={[
+            styles.listContent,
             { paddingBottom: Math.max(insets.bottom, SPACING.md) },
           ]}
-        >
-          <Pressable
-            style={({ pressed }) => [
-              styles.directionsBottomButton,
-              pressed ? styles.directionsBottomButtonPressed : null,
-            ]}
-            onPress={() => openDirectionsForToilet(selectedNearbyItem.toilet)}
-          >
-            <Ionicons
-              name={ICONS.location.filled}
-              size={SIZES.detailIcon}
-              color={COLORS.onPrimary}
-            />
-            <Text style={styles.directionsBottomButtonText}>Directions</Text>
-          </Pressable>
-        </View>
-      ) : null}
+        />
+      )}
     </View>
   );
 }
@@ -308,31 +285,5 @@ const styles = StyleSheet.create({
     fontSize: FONT_SIZES.sm,
     color: COLORS.textSecondary,
     textAlign: 'center',
-  },
-  bottomDirectionsBar: {
-    paddingHorizontal: SPACING.md,
-    paddingTop: SPACING.sm,
-    backgroundColor: COLORS.surface,
-    borderTopWidth: StyleSheet.hairlineWidth,
-    borderTopColor: COLORS.border,
-  },
-  directionsBottomButton: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: SPACING.xs,
-    height: SIZES.appleButtonLg,
-    borderRadius: RADIUS.buttonLg,
-    borderCurve: CORNER_CURVE,
-    backgroundColor: COLORS.primary,
-  },
-  directionsBottomButtonPressed: {
-    backgroundColor: COLORS.primaryDark,
-  },
-  directionsBottomButtonText: {
-    fontFamily: FONTS.body,
-    fontSize: FONT_SIZES.md,
-    fontWeight: FONT_WEIGHTS.bold,
-    color: COLORS.onPrimary,
   },
 });

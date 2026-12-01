@@ -46,6 +46,7 @@ export default function ListScreen() {
     toggleFilter,
     resetFilters,
     requestUserLocation,
+    openDirectionsForToilet,
   } = useAppContext();
 
   const [selectedId, setSelectedId] = useState<string | null>(null);
@@ -149,6 +150,11 @@ export default function ListScreen() {
                 setSelectedId(item.toilet.id);
                 router.push(`/toilet/${item.toilet.id}`);
               }}
+              onPressDirections={
+                item.toilet.id === selectedId
+                  ? () => openDirectionsForToilet(item.toilet)
+                  : undefined
+              }
             />
           )}
           contentContainerStyle={styles.listContent}

@@ -31,7 +31,6 @@ interface ToiletCardProps {
   distanceKm: number;
   onPress: () => void;
   onPressDirections?: () => void;
-  onClose?: () => void;
   style?: StyleProp<ViewStyle>;
 }
 
@@ -40,7 +39,6 @@ export function ToiletCard({
   distanceKm,
   onPress,
   onPressDirections,
-  onClose,
   style,
 }: ToiletCardProps) {
   const isVerified = toilet.trust.isVerified;
@@ -66,8 +64,8 @@ export function ToiletCard({
       activeOpacity={0.85}
     >
       {/* Top Info Section */}
-      <View style={styles.topContent}>
-        {/* Header Row: Title + Verified check icon on left, optional X close button on right (Map page only) */}
+      <View>
+        {/* Header Row: Title + Verified check icon */}
         <View style={styles.headerRow}>
           <View style={styles.titleWithBadgeRow}>
             <Text style={styles.title} numberOfLines={1}>
@@ -76,38 +74,14 @@ export function ToiletCard({
             {isVerified ? (
               <Ionicons
                 name={ICONS.confirm.filled}
-                size={SIZES.cardTrustIcon}
+                size={SIZES.mapButtonIcon}
                 color={COLORS.verified}
                 accessibilityLabel="Verified"
                 accessible
               />
             ) : null}
           </View>
-
-          {onClose ? (
-            <Pressable
-              onPress={onClose}
-              style={({ pressed }) => [
-                styles.closeIconButton,
-                pressed ? styles.closeIconButtonPressed : null,
-              ]}
-              hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
-              accessibilityLabel="Close toilet card"
-            >
-              <Ionicons
-                name={ICONS.closePlain.outline}
-                size={SIZES.detailIcon}
-                color={COLORS.textSecondary}
-              />
-            </Pressable>
-          ) : null}
         </View>
-
-        {toilet.address ? (
-          <Text style={styles.address} numberOfLines={1}>
-            {toilet.address}
-          </Text>
-        ) : null}
 
         {/* Details row: Free/Paid in main blue outline box, with Distance placed directly next to it */}
         <View style={styles.detailsRow}>
@@ -144,8 +118,8 @@ export function ToiletCard({
           </Text>
         </View>
 
-        {/* Plain-text toilet types line with wheelchair icon at the end when accessible */}
-        {nonAccessibleTypeLabels.length > 0 || toilet.types.accessible ? (
+        {/* Bottom Meta Row: Toilet types on bottom-left, compact Rating + Confirmations on bottom-right */}
+        <View style={styles.bottomMetaRow}>
           <View style={styles.typesLineRow}>
             {nonAccessibleTypeLabels.length > 0 ? (
               <Text style={styles.typesPlainText} numberOfLines={1}>
@@ -163,63 +137,63 @@ export function ToiletCard({
               />
             ) : null}
           </View>
-        ) : null}
-      </View>
 
-      {/* Bottom Section Glued to the Bottom of the Card: Rating + Confirmations + Directions Button */}
-      <View style={styles.bottomPinnedSection}>
-        <View style={styles.footerRow}>
-          <View style={styles.statItem}>
-            <Ionicons
-              name={
-                toilet.trust.ratingCount > 0
-                  ? ICONS.star.filled
-                  : ICONS.star.outline
-              }
-              size={SIZES.smallIcon}
-              color={COLORS.star}
-            />
-            <Text style={styles.statText}>
-              {toilet.trust.ratingCount > 0
-                ? `${toilet.trust.averageRating.toFixed(1)} (${toilet.trust.ratingCount} ratings)`
-                : 'No ratings yet'}
-            </Text>
-          </View>
+          <View style={styles.statsRightGroup}>
+            <View style={styles.statItem}>
+              <Ionicons
+                name={
+                  toilet.trust.ratingCount > 0
+                    ? ICONS.star.filled
+                    : ICONS.star.outline
+                }
+                size={SIZES.smallIcon}
+                color={COLORS.star}
+              />
+              <Text style={styles.statText}>
+                {toilet.trust.ratingCount > 0
+                  ? `${toilet.trust.averageRating.toFixed(1)} (${toilet.trust.ratingCount})`
+                  : 'No ratings'}
+              </Text>
+            </View>
 
-          <View style={styles.statItem}>
-            <Ionicons
-              name={
-                toilet.trust.confirmationCount > 0
-                  ? ICONS.confirm.filled
-                  : ICONS.confirm.outline
-              }
-              size={SIZES.smallIcon}
-              color={COLORS.textSecondary}
-            />
-            <Text style={styles.statText}>
-              {toilet.trust.confirmationCount} confirmations
-            </Text>
+            <View style={styles.statItem}>
+              <Ionicons
+                name={
+                  toilet.trust.confirmationCount > 0
+                    ? ICONS.confirm.filled
+                    : ICONS.confirm.outline
+                }
+                size={SIZES.smallIcon}
+                color={COLORS.textSecondary}
+              />
+              <Text style={styles.statText}>
+                {toilet.trust.confirmationCount}
+              </Text>
+            </View>
           </View>
         </View>
-
-        {/* Directions button shown only on the Map page card */}
-        {onPressDirections ? (
-          <Pressable
-            style={({ pressed }) => [
-              styles.directionsButton,
-              pressed ? styles.directionsButtonPressed : null,
-            ]}
-            onPress={onPressDirections}
-          >
-            <Ionicons
-              name={ICONS.location.filled}
-              size={SIZES.detailIcon}
-              color={COLORS.onPrimary}
-            />
-            <Text style={styles.directionsButtonText}>Directions</Text>
-          </Pressable>
-        ) : null}
       </View>
+
+      {/* Directions button shown only when the card is selected */}
+      {onPressDirections ? (
+        <Pressable
+          style={({ pressed }) => [
+            styles.directionsButton,
+            pressed ? styles.directionsButtonPressed : null,
+          ]}
+          onPress={(e) => {
+            e.stopPropagation?.();
+            onPressDirections();
+          }}
+        >
+          <Ionicons
+            name={ICONS.location.filled}
+            size={SIZES.detailIcon}
+            color={COLORS.onPrimary}
+          />
+          <Text style={styles.directionsButtonText}>Directions</Text>
+        </Pressable>
+      ) : null}
     </TouchableOpacity>
   );
 }
@@ -229,17 +203,11 @@ const styles = StyleSheet.create({
     backgroundColor: COLORS.surface,
     borderRadius: RADIUS.card,
     borderCurve: CORNER_CURVE,
-    padding: SPACING.md,
+    paddingHorizontal: SPACING.md,
+    paddingVertical: SPACING.sm + 4,
     borderWidth: StyleSheet.hairlineWidth,
     borderColor: COLORS.border,
-    justifyContent: 'space-between',
     ...APPLE_SHADOWS.card,
-  },
-  topContent: {
-    marginBottom: SPACING.sm,
-  },
-  bottomPinnedSection: {
-    marginTop: 'auto',
   },
   headerRow: {
     flexDirection: 'row',
@@ -257,26 +225,9 @@ const styles = StyleSheet.create({
   title: {
     flexShrink: 1,
     fontFamily: FONTS.display,
-    fontSize: FONT_SIZES.lg,
+    fontSize: FONT_SIZES.cardTitle,
     fontWeight: FONT_WEIGHTS.bold,
     color: COLORS.text,
-  },
-  closeIconButton: {
-    width: SIZES.cardCloseCircle,
-    height: SIZES.cardCloseCircle,
-    borderRadius: RADIUS.full,
-    backgroundColor: COLORS.iosSecondaryFill,
-    justifyContent: 'center',
-    alignItems: 'center',
-  },
-  closeIconButtonPressed: {
-    backgroundColor: COLORS.iosSecondaryFillPressed,
-  },
-  address: {
-    fontFamily: FONTS.body,
-    fontSize: FONT_SIZES.sm,
-    color: COLORS.textSecondary,
-    marginBottom: SPACING.sm,
   },
   detailsRow: {
     flexDirection: 'row',
@@ -319,22 +270,27 @@ const styles = StyleSheet.create({
     fontWeight: FONT_WEIGHTS.detail,
     color: COLORS.textSecondary,
   },
+  bottomMetaRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: SPACING.sm,
+  },
   typesLineRow: {
+    flex: 1,
     flexDirection: 'row',
     alignItems: 'center',
   },
   typesPlainText: {
+    flexShrink: 1,
     fontFamily: FONTS.body,
     fontSize: FONT_SIZES.xs,
     color: COLORS.textSecondary,
   },
-  footerRow: {
+  statsRightGroup: {
     flexDirection: 'row',
-    justifyContent: 'space-between',
     alignItems: 'center',
-    paddingTop: SPACING.xs,
-    borderTopWidth: 1,
-    borderTopColor: COLORS.border,
+    gap: SPACING.sm + 2,
   },
   statItem: {
     flexDirection: 'row',

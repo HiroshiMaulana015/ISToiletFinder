@@ -14,7 +14,6 @@ interface SwipeableToiletCardProps {
   onPress: () => void;
   onSwipeLeftToDetail: () => void;
   onPressDirections?: () => void;
-  onClose?: () => void;
   style?: StyleProp<ViewStyle>;
 }
 
@@ -24,7 +23,6 @@ export function SwipeableToiletCard({
   onPress,
   onSwipeLeftToDetail,
   onPressDirections,
-  onClose,
   style,
 }: SwipeableToiletCardProps) {
   const translateX = useRef(new Animated.Value(0)).current;
@@ -82,7 +80,6 @@ export function SwipeableToiletCard({
         distanceKm={distanceKm}
         onPress={onPress}
         onPressDirections={onPressDirections}
-        onClose={onClose}
         style={style}
       />
     </Animated.View>
