@@ -1,4 +1,5 @@
 import { ComponentProps } from 'react';
+import { TextStyle, ViewStyle } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 
 export type IoniconName = ComponentProps<typeof Ionicons>['name'];
@@ -33,8 +34,8 @@ export const COLORS = {
   borderStrong: '#A1A1AA',  // Stronger border for selected cards
   star: '#F59E0B',          // Gold star color for ratings
   overlayBackdrop: 'rgba(9, 9, 11, 0.48)',
-  radiusStroke: 'rgba(24, 24, 27, 0.45)',
-  radiusFill: 'rgba(24, 24, 27, 0.10)',
+  radiusStroke: 'rgba(37, 99, 235, 0.85)',  // Crisp vibrant blue border for 500m GPS radius
+  radiusFill: 'rgba(59, 130, 246, 0.18)',   // Bright translucent sky-blue fill for 500m GPS radius
   pinInnerDot: 'rgba(0, 0, 0, 0.28)',
   iosTintedBg: 'rgba(24, 24, 27, 0.08)',      // Apple UIButton Tinted resting fill
   iosTintedPressed: 'rgba(24, 24, 27, 0.15)', // Apple UIButton Tinted pressed fill
@@ -48,6 +49,22 @@ export const COLORS = {
   tabPillActiveBg: '#2E2E33',                  // Active circular highlight inside floating pill tab bar
   darkTabInactive: '#8E8E93',                  // Inactive icon tint inside floating pill tab bar
   darkBorder: 'rgba(255, 255, 255, 0.16)',     // Subtle border on dark floating chrome
+  nearMeSurface: '#2563EB',                    // Floating blue pill background for Near Me button
+  nearMeSurfacePressed: '#1D4ED8',             // Darker blue when pressed in idle state
+  nearMeSurfaceActive: '#1E40AF',              // Deep blue when Within 500 m mode is active
+  nearMeSurfaceActivePressed: '#1E3A8A',       // Deepest navy blue when pressed while active
+  nearMeBorder: 'rgba(255, 255, 255, 0.24)',   // Subtle light border in idle state
+  nearMeBorderActive: 'rgba(255, 255, 255, 0.5)', // Brighter border rim when active
+  nearMeIconInactive: 'rgba(255, 255, 255, 0.88)', // Resting icon tint
+  glassSurface: 'rgba(14, 16, 22, 0.44)',              // Darker smoked crystal glass tint for map overlay buttons
+  glassSurfacePressed: 'rgba(14, 16, 22, 0.60)',       // Deeper smoked refraction when pressed
+  glassBorder: 'rgba(255, 255, 255, 0.40)',            // Crisp luminous white glass bevel
+  glassBorderPressed: 'rgba(255, 255, 255, 0.62)',     // Brighter glass bevel when pressed
+  glassText: '#FFFFFF',                                // Crisp white icon & label tint on glass
+  glassTextShadow: 'rgba(0, 0, 0, 0.38)',              // Subtle shadow keeping white icons/text legible over light maps
+  glassActiveSurface: 'rgba(255, 255, 255, 0.68)',     // Translucent frosted white glass fill when active
+  glassActiveSurfacePressed: 'rgba(255, 255, 255, 0.82)', // Pressed frosted white glass fill
+  glassActiveBorder: 'rgba(255, 255, 255, 0.92)',      // Bright white bevel for active glass chip
   transparent: 'transparent',
 };
 
@@ -216,6 +233,7 @@ export const FONT_SIZES = {
   sm: 14,
   detail: 14,
   md: 15,
+  cardTitle: 15.5,
   headerTitle: 16,
   lg: 17,
   xl: 20,
@@ -323,6 +341,102 @@ export const APPLE_SHADOWS = {
     elevation: 2,
   },
 } as const;
+
+export const GLASS_CHROME: {
+  surface: ViewStyle;
+  surfacePressed: ViewStyle;
+  surfaceActive: ViewStyle;
+  surfaceActivePressed: ViewStyle;
+  contentShadow: TextStyle;
+} = {
+  surface: {
+    backgroundColor: COLORS.glassSurface,
+    borderWidth: 1,
+    borderColor: COLORS.glassBorder,
+    backgroundImage:
+      'linear-gradient(135deg, rgba(255, 255, 255, 0.24) 0%, rgba(12, 14, 20, 0.18) 42%, rgba(8, 10, 16, 0.30) 72%, rgba(255, 255, 255, 0.18) 100%)',
+    boxShadow: [
+      {
+        offsetX: 0,
+        offsetY: 6,
+        blurRadius: 14,
+        spreadDistance: 0,
+        color: 'rgba(0, 0, 0, 0.28)',
+      },
+      {
+        offsetX: 0,
+        offsetY: 1.5,
+        blurRadius: 1,
+        spreadDistance: 0,
+        color: 'rgba(255, 255, 255, 0.62)',
+        inset: true,
+      },
+      {
+        offsetX: 0,
+        offsetY: -1,
+        blurRadius: 1.5,
+        spreadDistance: 0,
+        color: 'rgba(255, 255, 255, 0.24)',
+        inset: true,
+      },
+      {
+        offsetX: 0,
+        offsetY: 0,
+        blurRadius: 10,
+        spreadDistance: 1,
+        color: 'rgba(255, 255, 255, 0.10)',
+        inset: true,
+      },
+    ],
+  },
+  surfacePressed: {
+    backgroundColor: COLORS.glassSurfacePressed,
+    borderColor: COLORS.glassBorderPressed,
+    backgroundImage:
+      'linear-gradient(135deg, rgba(255, 255, 255, 0.32) 0%, rgba(12, 14, 20, 0.24) 45%, rgba(8, 10, 16, 0.38) 74%, rgba(255, 255, 255, 0.24) 100%)',
+  },
+  surfaceActive: {
+    backgroundColor: COLORS.glassActiveSurface,
+    borderWidth: 1,
+    borderColor: COLORS.glassActiveBorder,
+    backgroundImage:
+      'linear-gradient(135deg, rgba(255, 255, 255, 0.88) 0%, rgba(255, 255, 255, 0.48) 52%, rgba(255, 255, 255, 0.80) 100%)',
+    boxShadow: [
+      {
+        offsetX: 0,
+        offsetY: 6,
+        blurRadius: 14,
+        spreadDistance: 0,
+        color: 'rgba(0, 0, 0, 0.20)',
+      },
+      {
+        offsetX: 0,
+        offsetY: 1.5,
+        blurRadius: 1,
+        spreadDistance: 0,
+        color: 'rgba(255, 255, 255, 0.95)',
+        inset: true,
+      },
+      {
+        offsetX: 0,
+        offsetY: 0,
+        blurRadius: 8,
+        spreadDistance: 1,
+        color: 'rgba(255, 255, 255, 0.45)',
+        inset: true,
+      },
+    ],
+  },
+  surfaceActivePressed: {
+    backgroundColor: COLORS.glassActiveSurfacePressed,
+    borderColor: COLORS.glassActiveBorder,
+  },
+  contentShadow: {
+    textShadowColor: COLORS.glassTextShadow,
+    textShadowOffset: { width: 0, height: 1 },
+    textShadowRadius: 3,
+  },
+};
 
 // Default map region centered on central Istanbul (spanning European & Asian sides)
 export const ISTANBUL_INITIAL_REGION = {

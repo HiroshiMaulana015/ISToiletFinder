@@ -8,11 +8,11 @@ import {
 } from 'react-native';
 import { FontAwesome } from '@expo/vector-icons';
 import {
-  APPLE_SHADOWS,
   COLORS,
   FONTS,
   FONT_SIZES,
   FONT_WEIGHTS,
+  GLASS_CHROME,
   RADIUS,
   SIZES,
   SPACING,
@@ -57,27 +57,41 @@ export function FilterBar({
       <ScrollView
         horizontal
         showsHorizontalScrollIndicator={false}
-        contentContainerStyle={styles.chipsRow}
+        contentContainerStyle={[
+          styles.chipsRow,
+          floating ? styles.floatingChipsRow : null,
+        ]}
         keyboardShouldPersistTaps="handled"
       >
         {FILTER_CHIPS.map((chip) => {
           const isSelected = filters[chip.key];
-          const iconColor = isSelected ? COLORS.onPrimary : COLORS.inactive;
+          const iconColor = floating
+            ? isSelected
+              ? COLORS.primary
+              : COLORS.glassText
+            : isSelected
+              ? COLORS.onPrimary
+              : COLORS.inactive;
 
           return (
             <Pressable
               key={chip.key}
               style={({ pressed }) => [
                 styles.chip,
-                floating ? APPLE_SHADOWS.floating : null,
-                isSelected
-                  ? pressed
-                    ? styles.chipActivePressed
-                    : styles.chipActive
-                  : floating
+                floating
+                  ? isSelected
+                    ? [
+                        styles.chipFloatingActive,
+                        pressed ? styles.chipFloatingActivePressed : null,
+                      ]
+                    : [
+                        styles.chipFloating,
+                        pressed ? styles.chipFloatingPressed : null,
+                      ]
+                  : isSelected
                     ? pressed
-                      ? styles.chipFloatingPressed
-                      : styles.chipFloating
+                      ? styles.chipActivePressed
+                      : styles.chipActive
                     : pressed
                       ? styles.chipDockedPressed
                       : styles.chipDocked,
@@ -89,12 +103,23 @@ export function FilterBar({
                   name={WHEELCHAIR_ICON}
                   size={SIZES.filterChipIcon}
                   color={iconColor}
+                  style={
+                    floating && !isSelected
+                      ? styles.chipIconFloatingShadow
+                      : undefined
+                  }
                 />
               ) : null}
               <Text
                 style={[
                   styles.chipText,
-                  isSelected ? styles.chipTextActive : styles.chipTextInactive,
+                  floating
+                    ? isSelected
+                      ? styles.chipTextFloatingActive
+                      : styles.chipTextFloatingInactive
+                    : isSelected
+                      ? styles.chipTextActive
+                      : styles.chipTextInactive,
                 ]}
                 numberOfLines={1}
               >
@@ -125,6 +150,11 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: SPACING.filterChipGap,
   },
+  floatingChipsRow: {
+    paddingHorizontal: SPACING.sm,
+    paddingTop: SPACING.xs,
+    paddingBottom: SPACING.sm + 2,
+  },
   chip: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -142,16 +172,25 @@ const styles = StyleSheet.create({
     backgroundColor: COLORS.primaryDark,
   },
   chipFloating: {
-    backgroundColor: COLORS.surface,
+    ...GLASS_CHROME.surface,
   },
   chipFloatingPressed: {
-    backgroundColor: COLORS.iosSecondaryFill,
+    ...GLASS_CHROME.surfacePressed,
+  },
+  chipFloatingActive: {
+    ...GLASS_CHROME.surfaceActive,
+  },
+  chipFloatingActivePressed: {
+    ...GLASS_CHROME.surfaceActivePressed,
   },
   chipDocked: {
     backgroundColor: COLORS.iosSecondaryFill,
   },
   chipDockedPressed: {
     backgroundColor: COLORS.iosSecondaryFillPressed,
+  },
+  chipIconFloatingShadow: {
+    ...GLASS_CHROME.contentShadow,
   },
   chipText: {
     fontFamily: FONTS.body,
@@ -163,5 +202,12 @@ const styles = StyleSheet.create({
   },
   chipTextInactive: {
     color: COLORS.textSecondary,
+  },
+  chipTextFloatingActive: {
+    color: COLORS.primary,
+  },
+  chipTextFloatingInactive: {
+    color: COLORS.glassText,
+    ...GLASS_CHROME.contentShadow,
   },
 });
