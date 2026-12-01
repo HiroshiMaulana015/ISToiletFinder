@@ -6,6 +6,7 @@ import {
   Pressable,
   ActivityIndicator,
   Alert,
+  Animated,
   FlatList,
   useWindowDimensions,
 } from 'react-native';
@@ -21,6 +22,7 @@ import {
   FONTS,
   FONT_SIZES,
   FONT_WEIGHTS,
+  GLASS_CHROME,
   ICONS,
   ISTANBUL_INITIAL_REGION,
   RADIUS,
@@ -71,8 +73,27 @@ export default function MapScreen() {
   const [isSingleSelectedMode, setIsSingleSelectedMode] =
     useState<boolean>(false);
   const [mapHeading, setMapHeading] = useState<number>(0);
+  const nearMeScale = useRef(new Animated.Value(1)).current;
 
-  const mapHeroHeight = Math.round(screenHeight * 0.53);
+  const handleNearMePressIn = () => {
+    Animated.spring(nearMeScale, {
+      toValue: 0.91,
+      useNativeDriver: true,
+      speed: 40,
+      bounciness: 4,
+    }).start();
+  };
+
+  const handleNearMePressOut = () => {
+    Animated.spring(nearMeScale, {
+      toValue: 1,
+      useNativeDriver: true,
+      speed: 28,
+      bounciness: 8,
+    }).start();
+  };
+
+  const mapHeroHeight = Math.round(screenHeight * 0.63);
 
   const referenceCoords = userLocation ?? {
     latitude: ISTANBUL_INITIAL_REGION.latitude,
@@ -238,6 +259,7 @@ export default function MapScreen() {
 
       const coords = userLocation ?? (await requestUserLocation());
       if (!coords) {
+        setIsNearby500mMode(false);
         if (!isAutoLaunch) {
           Alert.alert(
             'Location Permission Required',
@@ -270,10 +292,8 @@ export default function MapScreen() {
         .filter((item) => item.distanceKm <= maxRadiusKm)
         .sort((a, b) => a.distanceKm - b.distanceKm);
 
-      if (nearbyNow.length > 0) {
-        setSelectedToiletId(nearbyNow[0].toilet.id);
-      } else {
-        setSelectedToiletId(null);
+      setSelectedToiletId(null);
+      if (nearbyNow.length === 0) {
         showToast('No toilets found within 500 m of your location.');
       }
       listRef.current?.scrollToOffset({ offset: 0, animated: true });
@@ -379,15 +399,15 @@ export default function MapScreen() {
             onRegionChangeComplete={handleRegionChangeComplete}
             onPress={handleMapBackgroundPress}
           >
-            {/* 500-meter radius circle around the user's current GPS position */}
-            {!locationPermissionDenied && userLocation ? (
+            {/* 500-meter radius circle around the user's current GPS position (shown only when Near Me is active) */}
+            {isNearby500mMode && !locationPermissionDenied && userLocation ? (
               <Circle
                 center={{
                   latitude: userLocation.latitude,
                   longitude: userLocation.longitude,
                 }}
                 radius={USER_LOCATION_RADIUS_METERS}
-                strokeWidth={1.5}
+                strokeWidth={2}
                 strokeColor={COLORS.radiusStroke}
                 fillColor={COLORS.radiusFill}
               />
@@ -423,8 +443,11 @@ export default function MapScreen() {
               <Ionicons
                 name={ICONS.compass.outline}
                 size={SIZES.cardTrustIcon}
-                color={COLORS.primary}
-                style={{ transform: [{ rotate: `${-mapHeading}deg` }] }}
+                color={COLORS.glassText}
+                style={[
+                  styles.glassIconShadow,
+                  { transform: [{ rotate: `${-mapHeading}deg` }] },
+                ]}
               />
             </Pressable>
 
@@ -447,7 +470,8 @@ export default function MapScreen() {
               <Ionicons
                 name={ICONS.addPlain.filled}
                 size={SIZES.cardTrustIcon + 2}
-                color={COLORS.primary}
+                color={COLORS.glassText}
+                style={styles.glassIconShadow}
               />
             </Pressable>
           </View>
@@ -471,34 +495,13 @@ export default function MapScreen() {
             </View>
           ) : null}
 
-          {/* Bottom Floating Filter Chips + Near Me Button aligned in one row */}
+          {/* Bottom Floating Filter Chips */}
           <View style={styles.filterOverlayBottom}>
             <FilterBar
               floating
               filters={filters}
               onToggleFilter={toggleFilter}
             />
-
-            <Pressable
-              style={({ pressed }) => [
-                styles.nearMeButton,
-                isNearby500mMode
-                  ? pressed
-                    ? styles.nearMeButtonActivePressed
-                    : styles.nearMeButtonActive
-                  : pressed
-                    ? styles.nearMeButtonIdlePressed
-                    : styles.nearMeButtonIdle,
-              ]}
-              onPress={handleCenterOnMe}
-              accessibilityLabel="Near me"
-            >
-              <Ionicons
-                name={getIconName(ICONS.myLocation, isNearby500mMode)}
-                size={SIZES.mapButtonIcon}
-                color={isNearby500mMode ? COLORS.onPrimary : COLORS.primary}
-              />
-            </Pressable>
           </View>
         </View>
       </View>
@@ -607,12 +610,11 @@ export default function MapScreen() {
                   setSelectedToiletId(item.toilet.id);
                   router.push(`/toilet/${item.toilet.id}`);
                 }}
-                onClose={
+                onPressDirections={
                   item.toilet.id === selectedToiletId
-                    ? handleCloseCards
+                    ? () => openDirectionsForToilet(item.toilet)
                     : undefined
                 }
-                onPressDirections={() => openDirectionsForToilet(item.toilet)}
               />
             )}
             ListFooterComponent={
@@ -661,6 +663,44 @@ export default function MapScreen() {
           />
         )}
       </View>
+
+      {/* Floating Near Me Button at Bottom Right (aligned with FloatingTabBar) */}
+      <Animated.View
+        style={[
+          styles.nearMeFloatingWrapper,
+          {
+            bottom: Math.max(insets.bottom, SPACING.md),
+            transform: [{ scale: nearMeScale }],
+          },
+        ]}
+      >
+        <Pressable
+          style={({ pressed }) => [
+            styles.nearMeFloatingPill,
+            isNearby500mMode
+              ? pressed
+                ? styles.nearMeFloatingPillActivePressed
+                : styles.nearMeFloatingPillActive
+              : pressed
+                ? styles.nearMeFloatingPillIdlePressed
+                : styles.nearMeFloatingPillIdle,
+          ]}
+          onPressIn={handleNearMePressIn}
+          onPressOut={handleNearMePressOut}
+          onPress={handleCenterOnMe}
+          accessibilityRole="button"
+          accessibilityState={isNearby500mMode ? { selected: true } : {}}
+          accessibilityLabel="Near me"
+        >
+          <Ionicons
+            name={getIconName(ICONS.myLocation, isNearby500mMode)}
+            size={SIZES.floatingTabIconSize}
+            color={
+              isNearby500mMode ? COLORS.onPrimary : COLORS.nearMeIconInactive
+            }
+          />
+        </Pressable>
+      </Animated.View>
     </View>
   );
 }
@@ -715,13 +755,15 @@ const styles = StyleSheet.create({
     width: SIZES.headerCircleButton,
     height: SIZES.headerCircleButton,
     borderRadius: RADIUS.full,
-    backgroundColor: COLORS.surface,
     justifyContent: 'center',
     alignItems: 'center',
-    ...APPLE_SHADOWS.floating,
+    ...GLASS_CHROME.surface,
   },
   topActionCircleButtonPressed: {
-    backgroundColor: COLORS.iosSecondaryFill,
+    ...GLASS_CHROME.surfacePressed,
+  },
+  glassIconShadow: {
+    ...GLASS_CHROME.contentShadow,
   },
   floatingAppTitle: {
     flex: 1,
@@ -739,7 +781,7 @@ const styles = StyleSheet.create({
   },
   filterOverlayBottom: {
     position: 'absolute',
-    bottom: SPACING.md,
+    bottom: SPACING.sm + 2,
     left: SPACING.md,
     right: SPACING.md,
     flexDirection: 'row',
@@ -747,25 +789,34 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     gap: SPACING.filterChipGap,
   },
-  nearMeButton: {
-    width: SIZES.filterChipHeight,
-    height: SIZES.filterChipHeight,
+  nearMeFloatingWrapper: {
+    position: 'absolute',
+    right: SPACING.md,
+  },
+  nearMeFloatingPill: {
+    width: SIZES.floatingTabBarHeight,
+    height: SIZES.floatingTabBarHeight,
     borderRadius: RADIUS.full,
+    borderWidth: 1,
     justifyContent: 'center',
     alignItems: 'center',
     ...APPLE_SHADOWS.floating,
   },
-  nearMeButtonIdle: {
-    backgroundColor: COLORS.surface,
+  nearMeFloatingPillIdle: {
+    backgroundColor: COLORS.nearMeSurface,
+    borderColor: COLORS.nearMeBorder,
   },
-  nearMeButtonIdlePressed: {
-    backgroundColor: COLORS.iosSecondaryFill,
+  nearMeFloatingPillIdlePressed: {
+    backgroundColor: COLORS.nearMeSurfacePressed,
+    borderColor: COLORS.nearMeBorder,
   },
-  nearMeButtonActive: {
-    backgroundColor: COLORS.primary,
+  nearMeFloatingPillActive: {
+    backgroundColor: COLORS.nearMeSurfaceActive,
+    borderColor: COLORS.nearMeBorderActive,
   },
-  nearMeButtonActivePressed: {
-    backgroundColor: COLORS.primaryDark,
+  nearMeFloatingPillActivePressed: {
+    backgroundColor: COLORS.nearMeSurfaceActivePressed,
+    borderColor: COLORS.nearMeBorderActive,
   },
   lowerSection: {
     flex: 1,
@@ -798,8 +849,8 @@ const styles = StyleSheet.create({
     justifyContent: 'space-between',
     alignItems: 'center',
     paddingHorizontal: SPACING.md,
-    paddingTop: SPACING.md,
-    paddingBottom: SPACING.sm,
+    paddingTop: SPACING.sm + 4,
+    paddingBottom: SPACING.xs + 2,
   },
   sectionTitle: {
     fontFamily: FONTS.display,
