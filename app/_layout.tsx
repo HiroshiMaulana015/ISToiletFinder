@@ -55,13 +55,29 @@ export default function RootLayout() {
         />
         <Stack.Screen
           name="toilet/[id]"
-          options={{ title: 'Toilet Details', headerBackTitle: 'Back' }}
+          options={{
+            title: 'Toilet Details',
+            headerBackTitle: 'Back',
+            headerShown: false,
+            animation: 'slide_from_right',
+            animationDuration: 280,
+            gestureEnabled: true,
+            fullScreenGestureEnabled: true,
+          }}
         />
         <Stack.Screen
           name="nearby"
           options={{
             title: 'Toilets Within 500 m',
             headerBackTitle: 'Map',
+          }}
+        />
+        <Stack.Screen
+          name="navigation/[id]"
+          options={{
+            headerShown: false,
+            gestureEnabled: false,
+            animation: 'slide_from_bottom',
           }}
         />
       </Stack>

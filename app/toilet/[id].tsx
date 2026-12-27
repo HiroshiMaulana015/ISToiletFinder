@@ -209,7 +209,15 @@ export default function ToiletDetailScreen() {
       style={styles.screenContainer}
       {...swipeBackResponder.panHandlers}
     >
-      <Stack.Screen options={{ headerShown: false, gestureEnabled: true }} />
+      <Stack.Screen
+        options={{
+          headerShown: false,
+          animation: 'slide_from_right',
+          animationDuration: 280,
+          gestureEnabled: true,
+          fullScreenGestureEnabled: true,
+        }}
+      />
 
       <ScrollView
         style={styles.scrollView}
@@ -583,7 +591,7 @@ export default function ToiletDetailScreen() {
             size={SIZES.detailIcon}
             color={COLORS.onPrimary}
           />
-          <Text style={styles.directionsBlueBottomButtonText}>Directions</Text>
+          <Text style={styles.directionsBlueBottomButtonText}>Navigate</Text>
         </Pressable>
       </View>
     </View>
