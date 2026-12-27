@@ -31,6 +31,7 @@ interface ToiletCardProps {
   distanceKm: number;
   onPress: () => void;
   onPressDirections?: () => void;
+  onPressDetails?: () => void;
   style?: StyleProp<ViewStyle>;
 }
 
@@ -39,6 +40,7 @@ export function ToiletCard({
   distanceKm,
   onPress,
   onPressDirections,
+  onPressDetails,
   style,
 }: ToiletCardProps) {
   const isVerified = toilet.trust.isVerified;
@@ -174,25 +176,49 @@ export function ToiletCard({
         </View>
       </View>
 
-      {/* Directions button shown only when the card is selected */}
-      {onPressDirections ? (
-        <Pressable
-          style={({ pressed }) => [
-            styles.directionsButton,
-            pressed ? styles.directionsButtonPressed : null,
-          ]}
-          onPress={(e) => {
-            e.stopPropagation?.();
-            onPressDirections();
-          }}
-        >
-          <Ionicons
-            name={ICONS.location.filled}
-            size={SIZES.detailIcon}
-            color={COLORS.onPrimary}
-          />
-          <Text style={styles.directionsButtonText}>Directions</Text>
-        </Pressable>
+      {/* Directions and Details buttons shown only when the card is selected */}
+      {onPressDirections || onPressDetails ? (
+        <View style={styles.selectedActionsRow}>
+          {onPressDirections ? (
+            <Pressable
+              style={({ pressed }) => [
+                styles.directionsButton,
+                pressed ? styles.directionsButtonPressed : null,
+              ]}
+              onPress={(e) => {
+                e.stopPropagation?.();
+                onPressDirections();
+              }}
+            >
+              <Ionicons
+                name={ICONS.location.filled}
+                size={SIZES.detailIcon}
+                color={COLORS.onPrimary}
+              />
+              <Text style={styles.directionsButtonText}>Navigate</Text>
+            </Pressable>
+          ) : null}
+
+          {onPressDetails ? (
+            <Pressable
+              style={({ pressed }) => [
+                styles.detailsButton,
+                pressed ? styles.detailsButtonPressed : null,
+              ]}
+              onPress={(e) => {
+                e.stopPropagation?.();
+                onPressDetails();
+              }}
+            >
+              <Text style={styles.directionsButtonText}>Details</Text>
+              <Ionicons
+                name={ICONS.chevronRight.outline}
+                size={SIZES.detailIcon}
+                color={COLORS.onPrimary}
+              />
+            </Pressable>
+          ) : null}
+        </View>
       ) : null}
     </TouchableOpacity>
   );
@@ -303,7 +329,14 @@ const styles = StyleSheet.create({
     color: COLORS.textSecondary,
     fontWeight: FONT_WEIGHTS.medium,
   },
+  selectedActionsRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: SPACING.sm,
+    marginTop: SPACING.sm,
+  },
   directionsButton: {
+    flex: 1,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
@@ -313,10 +346,23 @@ const styles = StyleSheet.create({
     borderRadius: RADIUS.md,
     borderCurve: CORNER_CURVE,
     paddingHorizontal: SPACING.md,
-    marginTop: SPACING.sm,
   },
   directionsButtonPressed: {
     backgroundColor: COLORS.primaryDark,
+  },
+  detailsButton: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: SPACING.xs,
+    backgroundColor: COLORS.buttonSecondaryDark,
+    height: SIZES.appleButtonMd,
+    borderRadius: RADIUS.md,
+    borderCurve: CORNER_CURVE,
+    paddingHorizontal: SPACING.md,
+  },
+  detailsButtonPressed: {
+    backgroundColor: COLORS.buttonSecondaryDarkPressed,
   },
   directionsButtonText: {
     fontFamily: FONTS.body,

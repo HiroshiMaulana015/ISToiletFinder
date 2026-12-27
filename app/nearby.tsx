@@ -205,6 +205,11 @@ export default function NearbyToiletsScreen() {
                   ? () => openDirectionsForToilet(item.toilet)
                   : undefined
               }
+              onPressDetails={
+                item.toilet.id === selectedId
+                  ? () => router.push(`/toilet/${item.toilet.id}`)
+                  : undefined
+              }
             />
           )}
           contentContainerStyle={[

@@ -155,6 +155,11 @@ export default function ListScreen() {
                   ? () => openDirectionsForToilet(item.toilet)
                   : undefined
               }
+              onPressDetails={
+                item.toilet.id === selectedId
+                  ? () => router.push(`/toilet/${item.toilet.id}`)
+                  : undefined
+              }
             />
           )}
           contentContainerStyle={styles.listContent}

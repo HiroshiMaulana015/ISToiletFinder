@@ -23,6 +23,7 @@ export const COLORS = {
   unverified: '#D97706',    // Amber/orange for Unverified toilets
   unverifiedBg: '#FEF3C7',
   danger: '#DC2626',        // Red for closed pins, validation errors, and warnings
+  dangerDark: '#B91C1C',    // Deeper red for pressed End Navigation button
   dangerBg: '#FEE2E2',
   background: '#F4F5F7',    // Soft light-gray canvas and card background
   surface: '#FFFFFF',       // Crisp white surface background
@@ -36,11 +37,16 @@ export const COLORS = {
   overlayBackdrop: 'rgba(9, 9, 11, 0.48)',
   radiusStroke: 'rgba(37, 99, 235, 0.85)',  // Crisp vibrant blue border for 500m GPS radius
   radiusFill: 'rgba(59, 130, 246, 0.18)',   // Bright translucent sky-blue fill for 500m GPS radius
+  routeLine: '#2563EB',                     // Active walking route polyline color
+  routeLineCasing: 'rgba(255, 255, 255, 0.92)', // Crisp outer casing for walking route polyline
+  routeLineWalked: 'rgba(113, 113, 122, 0.45)', // Muted trail for already-walked segments
   pinInnerDot: 'rgba(0, 0, 0, 0.28)',
   iosTintedBg: 'rgba(24, 24, 27, 0.08)',      // Apple UIButton Tinted resting fill
   iosTintedPressed: 'rgba(24, 24, 27, 0.15)', // Apple UIButton Tinted pressed fill
   iosSecondaryFill: '#EFEFF2',                 // Apple UIButton Gray / UISegmentedControl / input fill
   iosSecondaryFillPressed: '#E2E2E7',          // Apple UIButton Gray pressed fill
+  buttonSecondaryDark: '#3F3F46',              // Dark grey secondary button on selected toilet card
+  buttonSecondaryDarkPressed: '#27272A',       // Pressed dark grey secondary button
   iosGrabber: '#D4D4D8',                       // Apple sheet top grabber handle color
   iosShadow: '#09090B',                        // Ambient shadow color for floating iOS surfaces
   darkSurface: '#18181B',                      // Floating dark pill tab bar background
@@ -197,6 +203,34 @@ export const ICONS: Record<string, ToggleIconPair> = {
   compass: {
     outline: 'compass-outline',
     filled: 'compass',
+  },
+  arrowUp: {
+    outline: 'arrow-up-outline',
+    filled: 'arrow-up',
+  },
+  turnLeft: {
+    outline: 'return-up-back-outline',
+    filled: 'return-up-back',
+  },
+  turnRight: {
+    outline: 'return-up-forward-outline',
+    filled: 'return-up-forward',
+  },
+  uTurn: {
+    outline: 'return-down-back-outline',
+    filled: 'return-down-back',
+  },
+  roundabout: {
+    outline: 'sync-outline',
+    filled: 'sync',
+  },
+  flag: {
+    outline: 'flag-outline',
+    filled: 'flag',
+  },
+  externalOpen: {
+    outline: 'open-outline',
+    filled: 'open',
   },
 };
 

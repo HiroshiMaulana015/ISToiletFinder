@@ -11,6 +11,7 @@ import {
   useWindowDimensions,
 } from 'react-native';
 import MapView, { Circle, MapPressEvent } from 'react-native-maps';
+import { LinearGradient } from 'expo-linear-gradient';
 import { useRouter } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -424,6 +425,13 @@ export default function MapScreen() {
             ))}
           </MapView>
 
+          {/* Dark top gradient behind Toilet Finder title */}
+          <LinearGradient
+            colors={['rgba(10,13,18,0.85)', 'rgba(10,13,18,0)']}
+            style={styles.topTitleGradient}
+            pointerEvents="none"
+          />
+
           {/* Top Floating Bar: Compass Reset (left), App Title (center), Add Toilet (right) */}
           <View
             style={[
@@ -615,6 +623,11 @@ export default function MapScreen() {
                     ? () => openDirectionsForToilet(item.toilet)
                     : undefined
                 }
+                onPressDetails={
+                  item.toilet.id === selectedToiletId
+                    ? () => router.push(`/toilet/${item.toilet.id}`)
+                    : undefined
+                }
               />
             )}
             ListFooterComponent={
@@ -741,6 +754,13 @@ const styles = StyleSheet.create({
   },
   map: {
     flex: 1,
+  },
+  topTitleGradient: {
+    position: 'absolute',
+    top: 0,
+    left: 0,
+    right: 0,
+    height: 140,
   },
   topFloatingBar: {
     position: 'absolute',
