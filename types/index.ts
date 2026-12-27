@@ -57,7 +57,7 @@ export interface User {
 
 export interface ToiletTrustInfo {
   isVerified: boolean;
-  badgeLabel: 'Verified' | 'Unverified';
+  badgeLabel: 'Verified' | 'Unverified' | 'İBB';
   averageRating: number;
   ratingCount: number;
   confirmationCount: number;

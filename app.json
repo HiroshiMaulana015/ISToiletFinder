@@ -14,7 +14,7 @@
     "ios": {
       "supportsTablet": false,
       "infoPlist": {
-        "NSLocationWhenInUseUsageDescription": "Toilet Finder uses your location to show nearby public toilets in Istanbul.",
+        "NSLocationWhenInUseUsageDescription": "Toilet Finder uses your location to show nearby public toilets and provide live walking navigation in Istanbul.",
         "NSPhotoLibraryUsageDescription": "Toilet Finder lets you attach a photo when adding or updating a toilet.",
         "NSCameraUsageDescription": "Toilet Finder lets you take a photo when adding or updating a toilet."
       }
@@ -31,7 +31,8 @@
       [
         "expo-location",
         {
-          "locationAlwaysAndWhenInUsePermission": "Toilet Finder uses your location to show nearby public toilets in Istanbul."
+          "locationAlwaysAndWhenInUsePermission": "Toilet Finder uses your location to show nearby public toilets and provide live walking navigation in Istanbul.",
+          "locationWhenInUsePermission": "Toilet Finder uses your location to show nearby public toilets and provide live walking navigation in Istanbul."
         }
       ],
       [

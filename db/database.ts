@@ -18,6 +18,11 @@ import {
   SEED_TOILETS,
   SEED_USERS,
 } from './seed';
+import {
+  IBB_OFFICIAL_USER,
+  IBB_OFFICIAL_USER_ID,
+  IBB_SEED_TOILETS,
+} from './ibbSeed';
 
 const DATABASE_NAME = 'tuvalet_bul.db';
 
@@ -106,6 +111,11 @@ export async function initDatabase(): Promise<void> {
       createdAt TEXT NOT NULL,
       UNIQUE(toiletId, userId)
     );
+
+    CREATE TABLE IF NOT EXISTS app_settings (
+      key TEXT PRIMARY KEY NOT NULL,
+      value TEXT NOT NULL
+    );
   `);
 
   const columns = await db.getAllAsync<{ name: string }>(
@@ -133,6 +143,14 @@ export async function initDatabase(): Promise<void> {
 
   if (!countRow || countRow.count === 0) {
     await seedInitialData(db);
+  }
+
+  const ibbCountRow = await db.getFirstAsync<{ count: number }>(
+    "SELECT COUNT(*) as count FROM toilets WHERE id LIKE 'ibb-%'"
+  );
+
+  if (!ibbCountRow || ibbCountRow.count < IBB_SEED_TOILETS.length) {
+    await seedIbbData(db);
   }
 }
 
@@ -196,6 +214,42 @@ async function seedInitialData(db: SQLite.SQLiteDatabase): Promise<void> {
   }
 }
 
+async function seedIbbData(db: SQLite.SQLiteDatabase): Promise<void> {
+  await db.withTransactionAsync(async () => {
+    await db.runAsync(
+      'INSERT OR IGNORE INTO users (id, displayName) VALUES (?, ?)',
+      IBB_OFFICIAL_USER.id,
+      IBB_OFFICIAL_USER.displayName
+    );
+
+    for (const toilet of IBB_SEED_TOILETS) {
+      await db.runAsync(
+        `INSERT OR IGNORE INTO toilets (
+          id, name, latitude, longitude, address, isFree, price,
+          paymentMethods, openingHours, types, description, photoUri,
+          directionClicks, createdBy, createdAt, updatedAt
+        ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+        toilet.id,
+        toilet.name,
+        toilet.latitude,
+        toilet.longitude,
+        toilet.address ?? null,
+        toilet.isFree ? 1 : 0,
+        toilet.price ?? null,
+        JSON.stringify(toilet.paymentMethods),
+        JSON.stringify(toilet.openingHours),
+        JSON.stringify(toilet.types),
+        toilet.description ?? null,
+        toilet.photoUri ?? null,
+        toilet.directionClicks,
+        toilet.createdBy,
+        toilet.createdAt,
+        toilet.updatedAt
+      );
+    }
+  });
+}
+
 function mapRowToToilet(row: ToiletRow): Toilet {
   return {
     id: row.id,
@@ -252,7 +306,11 @@ export async function getAllToiletsWithTrust(): Promise<ToiletWithTrust[]> {
 
     return {
       ...toilet,
-      trust: calculateToiletTrust(toiletReviews, toiletConfirmations),
+      trust: calculateToiletTrust(
+        toiletReviews,
+        toiletConfirmations,
+        toilet.id.startsWith('ibb-') || toilet.createdBy === IBB_OFFICIAL_USER_ID
+      ),
     };
   });
 }
@@ -455,5 +513,23 @@ export async function getAllConfirmations(): Promise<Confirmation[]> {
   const db = await getDatabase();
   return db.getAllAsync<Confirmation>(
     'SELECT * FROM confirmations ORDER BY createdAt DESC'
+  );
+}
+
+export async function getSavedLanguage(): Promise<'en' | 'tr'> {
+  const db = await getDatabase();
+  const row = await db.getFirstAsync<{ value: string }>(
+    'SELECT value FROM app_settings WHERE key = ?',
+    'language'
+  );
+  return row?.value === 'tr' ? 'tr' : 'en';
+}
+
+export async function saveLanguageSetting(lang: 'en' | 'tr'): Promise<void> {
+  const db = await getDatabase();
+  await db.runAsync(
+    'INSERT OR REPLACE INTO app_settings (key, value) VALUES (?, ?)',
+    'language',
+    lang
   );
 }
