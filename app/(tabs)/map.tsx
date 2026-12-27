@@ -55,6 +55,8 @@ export default function MapScreen() {
   const {
     filteredToilets,
     isLoading,
+    isOffline,
+    t,
     userLocation,
     locationPermissionDenied,
     filters,
@@ -263,8 +265,8 @@ export default function MapScreen() {
         setIsNearby500mMode(false);
         if (!isAutoLaunch) {
           Alert.alert(
-            'Location Permission Required',
-            'Location permission was denied. Please enable location access in your phone settings to center the map on your position.'
+            t.map.permissionAlertTitle,
+            t.map.permissionAlertBody
           );
         }
         return;
@@ -295,7 +297,7 @@ export default function MapScreen() {
 
       setSelectedToiletId(null);
       if (nearbyNow.length === 0) {
-        showToast('No toilets found within 500 m of your location.');
+        showToast(t.map.noToilets500mToast);
       }
       listRef.current?.scrollToOffset({ offset: 0, animated: true });
     },
@@ -372,16 +374,16 @@ export default function MapScreen() {
       <View style={styles.centered}>
         <StatusBar style="dark" />
         <ActivityIndicator size="large" color={COLORS.primary} />
-        <Text style={styles.loadingText}>Loading Istanbul toilet map...</Text>
+        <Text style={styles.loadingText}>{t.map.loading}</Text>
       </View>
     );
   }
 
   const sectionTitle = isShowingSingleSelected
-    ? 'Selected Toilet'
+    ? t.map.selectedToilet
     : isNearby500mMode
-      ? 'Within 500 m'
-      : 'Popular Toilets';
+      ? t.map.within500m
+      : t.map.popularToilets;
 
   return (
     <View style={styles.container}>
@@ -394,7 +396,7 @@ export default function MapScreen() {
             ref={mapRef}
             style={styles.map}
             initialRegion={ISTANBUL_INITIAL_REGION}
-            showsUserLocation={!locationPermissionDenied}
+            showsUserLocation={Boolean(userLocation) && !locationPermissionDenied}
             showsMyLocationButton={false}
             showsCompass={false}
             onRegionChangeComplete={handleRegionChangeComplete}
@@ -446,7 +448,7 @@ export default function MapScreen() {
                 pressed ? styles.topActionCircleButtonPressed : null,
               ]}
               onPress={handleResetCompass}
-              accessibilityLabel="Reset map orientation"
+              accessibilityLabel={t.map.compassA11y}
             >
               <Ionicons
                 name={ICONS.compass.outline}
@@ -464,7 +466,7 @@ export default function MapScreen() {
               numberOfLines={1}
               adjustsFontSizeToFit
             >
-              Toilet Finder
+              {t.map.appTitle}
             </Text>
 
             <Pressable
@@ -473,7 +475,7 @@ export default function MapScreen() {
                 pressed ? styles.topActionCircleButtonPressed : null,
               ]}
               onPress={() => router.push('/(tabs)/add')}
-              accessibilityLabel="Add a public toilet"
+              accessibilityLabel={t.map.addA11y}
             >
               <Ionicons
                 name={ICONS.addPlain.filled}
@@ -516,6 +518,30 @@ export default function MapScreen() {
 
       {/* Lower White "Nearby" Section */}
       <View style={styles.lowerSection}>
+        {isOffline ? (
+          <Pressable
+            style={({ pressed }) => [
+              styles.offlineBanner,
+              pressed ? styles.permissionBannerPressed : null,
+            ]}
+            onPress={() => router.push('/guide')}
+          >
+            <Ionicons
+              name={ICONS.wifiOff.outline}
+              size={SIZES.smallIcon}
+              color={COLORS.primary}
+            />
+            <Text style={styles.offlineBannerText}>
+              {t.map.offlineBanner}
+            </Text>
+            <Ionicons
+              name={ICONS.chevronRight.outline}
+              size={SIZES.smallIcon}
+              color={COLORS.primary}
+            />
+          </Pressable>
+        ) : null}
+
         {locationPermissionDenied ? (
           <Pressable
             style={({ pressed }) => [
@@ -530,7 +556,7 @@ export default function MapScreen() {
               color={COLORS.danger}
             />
             <Text style={styles.permissionText}>
-              Location permission denied. Tap here to retry GPS.
+              {t.map.permissionBanner}
             </Text>
           </Pressable>
         ) : null}
@@ -548,9 +574,9 @@ export default function MapScreen() {
               size={SIZES.mapCircleButton}
               color={COLORS.inactive}
             />
-            <Text style={styles.emptyTitle}>No toilets match these filters</Text>
+            <Text style={styles.emptyTitle}>{t.map.emptyFilterTitle}</Text>
             <Text style={styles.emptySubtitle}>
-              Try turning off one of the filters above or reset all filters.
+              {t.map.emptyFilterSubtitle}
             </Text>
             <Pressable
               style={({ pressed }) => [
@@ -559,7 +585,7 @@ export default function MapScreen() {
               ]}
               onPress={resetFilters}
             >
-              <Text style={styles.resetButtonText}>Reset Filters</Text>
+              <Text style={styles.resetButtonText}>{t.common.resetFilters}</Text>
             </Pressable>
           </View>
         ) : isNearby500mMode &&
@@ -571,9 +597,9 @@ export default function MapScreen() {
               size={SIZES.mapCircleButton}
               color={COLORS.inactive}
             />
-            <Text style={styles.emptyTitle}>No toilets within 500 m</Text>
+            <Text style={styles.emptyTitle}>{t.map.empty500mTitle}</Text>
             <Text style={styles.emptySubtitle}>
-              No matching public toilets were found inside a 500-meter radius of your location.
+              {t.map.empty500mSubtitle}
             </Text>
           </View>
         ) : (
@@ -642,7 +668,7 @@ export default function MapScreen() {
                   onPress={() => router.push('/nearby')}
                 >
                   <Text style={styles.showMoreText}>
-                    Show more within 500 m
+                    {t.map.showMore500m}
                   </Text>
                   <View style={styles.showMoreIconCircle}>
                     <Ionicons
@@ -662,7 +688,7 @@ export default function MapScreen() {
                   ]}
                   onPress={() => router.push('/(tabs)/list')}
                 >
-                  <Text style={styles.showMoreText}>Show more</Text>
+                  <Text style={styles.showMoreText}>{t.map.showMore}</Text>
                   <View style={styles.showMoreIconCircle}>
                     <Ionicons
                       name={ICONS.arrowForward.outline}
@@ -703,7 +729,7 @@ export default function MapScreen() {
           onPress={handleCenterOnMe}
           accessibilityRole="button"
           accessibilityState={isNearby500mMode ? { selected: true } : {}}
-          accessibilityLabel="Near me"
+          accessibilityLabel={t.map.nearMeA11y}
         >
           <Ionicons
             name={getIconName(ICONS.myLocation, isNearby500mMode)}
@@ -863,6 +889,25 @@ const styles = StyleSheet.create({
     fontSize: FONT_SIZES.xs,
     fontWeight: FONT_WEIGHTS.detail,
     color: COLORS.danger,
+  },
+  offlineBanner: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: SPACING.sm,
+    backgroundColor: COLORS.iosTintedBg,
+    borderRadius: RADIUS.md,
+    borderCurve: CORNER_CURVE,
+    marginHorizontal: SPACING.md,
+    marginTop: SPACING.sm,
+    paddingHorizontal: SPACING.md,
+    paddingVertical: SPACING.sm,
+  },
+  offlineBannerText: {
+    flex: 1,
+    fontFamily: FONTS.body,
+    fontSize: FONT_SIZES.xs,
+    fontWeight: FONT_WEIGHTS.detail,
+    color: COLORS.primary,
   },
   sectionHeaderRow: {
     flexDirection: 'row',

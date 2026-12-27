@@ -20,6 +20,7 @@ import {
   SIZES,
   SPACING,
 } from '../constants/theme';
+import { useAppContext } from '../context/AppContext';
 
 interface RollingTimePickerModalProps {
   visible: boolean;
@@ -63,6 +64,7 @@ export function RollingTimePickerModal({
   onClose,
   onConfirm,
 }: RollingTimePickerModalProps) {
+  const { t } = useAppContext();
   const hourScrollRef = useRef<React.ComponentRef<typeof ScrollView> | null>(
     null
   );
@@ -150,9 +152,7 @@ export function RollingTimePickerModal({
         <View style={styles.sheet}>
           <View style={styles.grabber} />
           <Text style={styles.title}>{title}</Text>
-          <Text style={styles.subtitle}>
-            Scroll up or down to choose the hour and minute
-          </Text>
+          <Text style={styles.subtitle}>{t.timePicker.subtitle}</Text>
 
           <View style={styles.wheelsWrapper}>
             {/* Center Selection Highlight Bar */}
@@ -241,7 +241,7 @@ export function RollingTimePickerModal({
               ]}
               onPress={onClose}
             >
-              <Text style={styles.cancelButtonText}>Cancel</Text>
+              <Text style={styles.cancelButtonText}>{t.common.cancel}</Text>
             </Pressable>
 
             <Pressable
@@ -251,7 +251,7 @@ export function RollingTimePickerModal({
               ]}
               onPress={handleConfirmPress}
             >
-              <Text style={styles.doneButtonText}>Done</Text>
+              <Text style={styles.doneButtonText}>{t.common.done}</Text>
             </Pressable>
           </View>
         </View>

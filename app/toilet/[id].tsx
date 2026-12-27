@@ -69,10 +69,18 @@ export default function ToiletDetailScreen() {
     users,
     currentUser,
     userLocation,
+    language,
+    t,
     confirmToilet,
     saveReview,
     openDirectionsForToilet,
   } = useAppContext();
+
+  const paymentLabels: Record<PaymentMethod, string> = {
+    istanbulkart: t.payments.istanbulkart,
+    bankcard: t.payments.bankcard,
+    cash: t.payments.cash,
+  };
 
   const toilet = useMemo(
     () => toilets.find((item) => item.id === id) ?? null,
@@ -122,9 +130,9 @@ export default function ToiletDetailScreen() {
           size={SIZES.headerCircleButton}
           color={COLORS.danger}
         />
-        <Text style={styles.notFoundTitle}>Toilet Not Found</Text>
+        <Text style={styles.notFoundTitle}>{t.detail.notFoundTitle}</Text>
         <Text style={styles.notFoundSubtitle}>
-          We could not find a toilet with ID &quot;{id}&quot; in the local database.
+          {t.detail.notFoundSubtitle(id ?? '')}
         </Text>
       </View>
     );
@@ -143,35 +151,35 @@ export default function ToiletDetailScreen() {
 
   const isVerified = toilet.trust.isVerified;
   const isOpen = isToiletOpenNow(toilet.openingHours);
-  const hoursLabel = formatOpeningHours(toilet.openingHours);
+  const hoursLabel = formatOpeningHours(toilet.openingHours, language);
 
   const paymentSummary = toilet.isFree
-    ? 'Public free entry'
+    ? t.payments.publicFreeEntry
     : toilet.paymentMethods.length > 0
-      ? toilet.paymentMethods.map((m) => PAYMENT_LABELS[m]).join(' · ')
-      : 'Paid entry';
+      ? toilet.paymentMethods.map((m) => paymentLabels[m]).join(' · ')
+      : t.payments.paidEntry;
 
   const nonAccessibleTypes: string[] = [];
-  if (toilet.types.sit) nonAccessibleTypes.push('Sit');
-  if (toilet.types.squat) nonAccessibleTypes.push('Squat');
-  if (toilet.types.urinal) nonAccessibleTypes.push('Urinal');
+  if (toilet.types.sit) nonAccessibleTypes.push(t.types.sit);
+  if (toilet.types.squat) nonAccessibleTypes.push(t.types.squat);
+  if (toilet.types.urinal) nonAccessibleTypes.push(t.types.urinal);
 
   const handleConfirmExists = () => {
     if (hasUserConfirmed) {
       Alert.alert(
-        'Already Confirmed',
-        'You have already confirmed that this toilet exists. Each user can confirm a toilet once.'
+        t.detail.alreadyConfirmedTitle,
+        t.detail.alreadyConfirmedBody
       );
       return;
     }
 
     Alert.alert(
-      'Confirm Toilet',
-      'Do you want to confirm that the toilet is exist?',
+      t.detail.confirmToiletTitle,
+      t.detail.confirmToiletBody,
       [
-        { text: 'Cancel', style: 'cancel' },
+        { text: t.common.cancel, style: 'cancel' },
         {
-          text: 'Yes, its exist',
+          text: t.detail.confirmYes,
           onPress: async () => {
             await confirmToilet(toilet.id);
           },
@@ -182,14 +190,16 @@ export default function ToiletDetailScreen() {
 
   const handleSaveRating = async () => {
     if (selectedStars < 1 || selectedStars > 5) {
-      Alert.alert('Select a Rating', 'Please tap between 1 and 5 stars before saving.');
+      Alert.alert(t.detail.selectRatingTitle, t.detail.selectRatingBody);
       return;
     }
 
     await saveReview(toilet.id, selectedStars, commentText);
     Alert.alert(
-      existingUserReview ? 'Rating Updated' : 'Rating Saved',
-      'Your review has been saved to the local SQLite database.'
+      existingUserReview
+        ? t.detail.ratingUpdatedTitle
+        : t.detail.ratingSavedTitle,
+      t.detail.ratingSavedBody
     );
   };
 
@@ -240,10 +250,10 @@ export default function ToiletDetailScreen() {
                 color={COLORS.inactive}
               />
               <Text style={styles.heroPlaceholderTitle}>
-                No Photo Available Yet
+                {t.detail.noPhotoTitle}
               </Text>
               <Text style={styles.heroPlaceholderSubtitle}>
-                Tap the edit icon above or &quot;Suggest an update&quot; to attach a photo
+                {t.detail.noPhotoSubtitle}
               </Text>
             </View>
           )}
@@ -343,7 +353,14 @@ export default function ToiletDetailScreen() {
           {/* Title with inline Verified Check right beside the title text */}
           <Text style={styles.titleText}>
             {toilet.name}
-            {isVerified ? (
+            {toilet.trust.badgeLabel === 'İBB' ? (
+              <>
+                {' '}
+                <View style={styles.ibbBadge}>
+                  <Text style={styles.ibbBadgeText}>İBB</Text>
+                </View>
+              </>
+            ) : isVerified ? (
               <>
                 {' '}
                 <Ionicons
@@ -370,7 +387,7 @@ export default function ToiletDetailScreen() {
             <Text style={styles.ratingUnderAddressText}>
               {toilet.trust.ratingCount > 0
                 ? `${toilet.trust.averageRating.toFixed(1)} (${toilet.trust.ratingCount})`
-                : 'No ratings yet'}
+                : t.trust.noRatingsYet}
             </Text>
           </View>
 
@@ -380,11 +397,13 @@ export default function ToiletDetailScreen() {
           <View style={styles.unifiedDetailCard}>
             {/* 1. Entry Fee & Payment Methods */}
             <View style={styles.detailSectionItem}>
-              <Text style={styles.cardCategoryLabel}>Entry Fee & Payment</Text>
+              <Text style={styles.cardCategoryLabel}>
+                {t.detail.entryFeeLabel}
+              </Text>
               <Text style={styles.cardMainValue}>{paymentSummary}</Text>
               <View style={styles.cardPriceBadge}>
                 <Text style={styles.cardPriceBadgeText}>
-                  {toilet.isFree ? 'Free' : `₺${toilet.price}`}
+                  {toilet.isFree ? t.common.free : `₺${toilet.price}`}
                 </Text>
               </View>
             </View>
@@ -393,7 +412,9 @@ export default function ToiletDetailScreen() {
 
             {/* 2. Opening Hours & Live Status */}
             <View style={styles.detailSectionItem}>
-              <Text style={styles.cardCategoryLabel}>Opening Hours</Text>
+              <Text style={styles.cardCategoryLabel}>
+                {t.detail.openingHoursLabel}
+              </Text>
               <Text
                 style={[
                   styles.cardMainValue,
@@ -411,7 +432,7 @@ export default function ToiletDetailScreen() {
                     { color: isOpen ? COLORS.verified : COLORS.danger },
                   ]}
                 >
-                  {isOpen ? 'Open now' : 'Closed'}
+                  {isOpen ? t.hours.openNow : t.hours.closed}
                 </Text>
               ) : null}
             </View>
@@ -420,7 +441,9 @@ export default function ToiletDetailScreen() {
 
             {/* 3. Toilet Types & Wheelchair Icon */}
             <View style={styles.detailSectionItem}>
-              <Text style={styles.cardCategoryLabel}>Toilet Types</Text>
+              <Text style={styles.cardCategoryLabel}>
+                {t.detail.toiletTypesLabel}
+              </Text>
               <View style={styles.typesValueInlineRow}>
                 {nonAccessibleTypes.length > 0 ? (
                   <Text style={styles.cardMainValue}>
@@ -444,9 +467,11 @@ export default function ToiletDetailScreen() {
 
             {/* 4. Distance */}
             <View style={styles.detailSectionItem}>
-              <Text style={styles.cardCategoryLabel}>Distance</Text>
+              <Text style={styles.cardCategoryLabel}>
+                {t.detail.distanceLabel}
+              </Text>
               <Text style={styles.cardMainValue}>
-                {formatDistance(distanceKm)} from your location
+                {t.detail.fromYourLocation(formatDistance(distanceKm))}
               </Text>
             </View>
 
@@ -454,11 +479,13 @@ export default function ToiletDetailScreen() {
 
             {/* 5. Description & Suggest an Update Button */}
             <View style={styles.detailSectionItem}>
-              <Text style={styles.cardCategoryLabel}>Description</Text>
+              <Text style={styles.cardCategoryLabel}>
+                {t.detail.descriptionLabel}
+              </Text>
               <Text style={styles.descriptionParagraph}>
                 {toilet.description
                   ? toilet.description
-                  : 'Public toilet in Istanbul. Help keep this information accurate by suggesting an update.'}
+                  : t.detail.defaultDescription}
               </Text>
 
               <Pressable
@@ -474,7 +501,7 @@ export default function ToiletDetailScreen() {
                   color={COLORS.primary}
                 />
                 <Text style={styles.suggestUpdateButtonText}>
-                  Suggest an update
+                  {t.detail.suggestUpdate}
                 </Text>
               </Pressable>
             </View>
@@ -482,7 +509,7 @@ export default function ToiletDetailScreen() {
 
           {/* Always-visible Rating Card */}
           <View style={styles.ratingFormBox}>
-            <Text style={styles.sectionTitle}>Rate this toilet</Text>
+            <Text style={styles.sectionTitle}>{t.detail.rateTitle}</Text>
 
             <View style={styles.interactiveStarWrapper}>
               <StarRating
@@ -498,7 +525,7 @@ export default function ToiletDetailScreen() {
 
             <TextInput
               style={styles.commentInput}
-              placeholder="Optional comment (cleanliness, soap/paper, accessibility)..."
+              placeholder={t.detail.commentPlaceholder}
               placeholderTextColor={COLORS.textMuted}
               value={commentText}
               onChangeText={setCommentText}
@@ -514,7 +541,9 @@ export default function ToiletDetailScreen() {
               onPress={handleSaveRating}
             >
               <Text style={styles.submitRatingText}>
-                {existingUserReview ? 'Update Rating' : 'Save Rating'}
+                {existingUserReview
+                  ? t.detail.updateRating
+                  : t.detail.saveRating}
               </Text>
             </Pressable>
           </View>
@@ -523,25 +552,25 @@ export default function ToiletDetailScreen() {
 
           {/* Community Reviews Section */}
           <Text style={styles.sectionTitle}>
-            Reviews ({toiletReviews.length})
+            {t.detail.reviewsTitle(toiletReviews.length)}
           </Text>
 
           {toiletReviews.length === 0 ? (
             <Text style={styles.emptyReviewsText}>
-              No reviews yet. Tap &quot;Rate&quot; below to share your experience!
+              {t.detail.emptyReviews}
             </Text>
           ) : (
             toiletReviews.map((rev) => {
               const author =
                 users.find((u) => u.id === rev.userId)?.displayName ??
-                'Community User';
+                t.detail.communityUser;
               const isCurrentUser = rev.userId === currentUser.id;
 
               return (
                 <View key={rev.id} style={styles.reviewItem}>
                   <View style={styles.reviewHeaderRow}>
                     <Text style={styles.reviewAuthor}>
-                      {author} {isCurrentUser ? '(You)' : ''}
+                      {author} {isCurrentUser ? t.common.you : ''}
                     </Text>
                     <StarRating rating={rev.rating} size={SIZES.filterChipIcon} />
                   </View>
@@ -575,7 +604,9 @@ export default function ToiletDetailScreen() {
             color={hasUserConfirmed ? COLORS.verified : COLORS.text}
           />
           <Text style={styles.confirmGreyBottomButtonText}>
-            {hasUserConfirmed ? 'Confirmed exists' : 'Confirm toilet'}
+            {hasUserConfirmed
+              ? t.detail.confirmedExists
+              : t.detail.confirmToiletBtn}
           </Text>
         </Pressable>
 
@@ -591,7 +622,9 @@ export default function ToiletDetailScreen() {
             size={SIZES.detailIcon}
             color={COLORS.onPrimary}
           />
-          <Text style={styles.directionsBlueBottomButtonText}>Navigate</Text>
+          <Text style={styles.directionsBlueBottomButtonText}>
+            {t.card.navigate}
+          </Text>
         </Pressable>
       </View>
     </View>
@@ -727,6 +760,19 @@ const styles = StyleSheet.create({
     fontWeight: FONT_WEIGHTS.bold,
     color: COLORS.text,
     marginBottom: SPACING.xs,
+  },
+  ibbBadge: {
+    backgroundColor: COLORS.nearMeSurface,
+    paddingHorizontal: SPACING.sm,
+    paddingVertical: 2,
+    borderRadius: RADIUS.xs,
+    borderCurve: CORNER_CURVE,
+  },
+  ibbBadgeText: {
+    fontFamily: FONTS.body,
+    fontSize: FONT_SIZES.xs,
+    fontWeight: FONT_WEIGHTS.bold,
+    color: COLORS.onPrimary,
   },
   addressText: {
     fontFamily: FONTS.body,

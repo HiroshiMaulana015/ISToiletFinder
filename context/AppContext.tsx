@@ -8,6 +8,8 @@ import React, {
   useState,
 } from 'react';
 import * as Location from 'expo-location';
+import { AppState } from 'react-native';
+import { router } from 'expo-router';
 import {
   addConfirmation,
   getAllConfirmations,
@@ -15,14 +17,21 @@ import {
   getAllToiletsWithTrust,
   getAllUsers,
   getCurrentUser,
+  getSavedLanguage,
   incrementToiletDirectionClicks,
   initDatabase,
   insertToilet,
+  saveLanguageSetting,
   updateToilet,
   updateUserDisplayName,
   upsertReview,
 } from '../db/database';
 import { DEFAULT_CURRENT_USER_ID } from '../db/seed';
+import {
+  Language,
+  TRANSLATIONS,
+  TranslationDictionary,
+} from '../constants/translations';
 import {
   Confirmation,
   Review,
@@ -48,6 +57,10 @@ interface AppContextValue {
   users: User[];
   currentUser: User;
   isLoading: boolean;
+  isOffline: boolean;
+  language: Language;
+  setLanguage: (lang: Language) => void;
+  t: TranslationDictionary;
   userLocation: UserCoordinates | null;
   locationPermissionDenied: boolean;
   filters: ToiletFilters;
@@ -57,6 +70,7 @@ interface AppContextValue {
   setSelectedToiletId: (id: string | null) => void;
   toastMessage: string | null;
   showToast: (message: string) => void;
+  requestLocationPermission: () => Promise<boolean>;
   requestUserLocation: () => Promise<UserCoordinates | null>;
   refreshData: () => Promise<void>;
   addToilet: (input: ToiletFormInput) => Promise<string>;
@@ -67,6 +81,10 @@ interface AppContextValue {
   openDirectionsForToilet: (
     toilet: Pick<ToiletWithTrust, 'id' | 'latitude' | 'longitude' | 'name'>
   ) => Promise<void>;
+  openExternalDirectionsForToilet: (
+    toilet: Pick<ToiletWithTrust, 'id' | 'latitude' | 'longitude' | 'name'>
+  ) => Promise<void>;
+  syncUserLocation: (coords: UserCoordinates) => void;
   pendingNearMeActivation: boolean;
   setPendingNearMeActivation: (active: boolean) => void;
 }
@@ -83,7 +101,14 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     displayName: 'Istanbul Explorer',
   });
   const [isLoading, setIsLoading] = useState<boolean>(true);
+  const [isOffline, setIsOffline] = useState<boolean>(false);
+  const [language, setLanguageState] = useState<Language>('en');
   const [userLocation, setUserLocation] = useState<UserCoordinates | null>(null);
+
+  const setLanguage = useCallback((lang: Language) => {
+    setLanguageState(lang);
+    void saveLanguageSetting(lang);
+  }, []);
   const [locationPermissionDenied, setLocationPermissionDenied] =
     useState<boolean>(false);
 
@@ -134,11 +159,57 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   }, []);
 
   useEffect(() => {
+    let active = true;
+
+    async function checkConnectivity() {
+      const controller = new AbortController();
+      const timeoutId = setTimeout(() => controller.abort(), 3500);
+      try {
+        await fetch('https://clients3.google.com/generate_204', {
+          method: 'HEAD',
+          signal: controller.signal,
+        });
+        if (active) setIsOffline(false);
+      } catch {
+        if (active) setIsOffline(true);
+      } finally {
+        clearTimeout(timeoutId);
+      }
+    }
+
+    void checkConnectivity();
+    const sub = AppState.addEventListener('change', (nextState) => {
+      if (nextState === 'active') {
+        void checkConnectivity();
+      }
+    });
+
+    return () => {
+      active = false;
+      sub.remove();
+    };
+  }, []);
+
+  useEffect(() => {
     return () => {
       if (toastTimerRef.current) {
         clearTimeout(toastTimerRef.current);
       }
     };
+  }, []);
+
+  const requestLocationPermission = useCallback(async (): Promise<boolean> => {
+    try {
+      const { status } = await Location.requestForegroundPermissionsAsync();
+      if (status !== 'granted') {
+        setLocationPermissionDenied(true);
+        return false;
+      }
+      setLocationPermissionDenied(false);
+      return true;
+    } catch {
+      return false;
+    }
   }, []);
 
   const requestUserLocation = useCallback(async (): Promise<UserCoordinates | null> => {
@@ -191,8 +262,23 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     async function setup() {
       try {
         await initDatabase();
+        const savedLang = await getSavedLanguage();
+        setLanguageState(savedLang);
         await refreshData();
-        await requestUserLocation();
+        const { status } = await Location.getForegroundPermissionsAsync();
+        if (status === 'granted') {
+          setLocationPermissionDenied(false);
+          void Location.getCurrentPositionAsync({
+            accuracy: Location.Accuracy.Balanced,
+          })
+            .then((position) => {
+              setUserLocation({
+                latitude: position.coords.latitude,
+                longitude: position.coords.longitude,
+              });
+            })
+            .catch(() => {});
+        }
       } catch (error) {
         console.error('Failed to initialize app data:', error);
       } finally {
@@ -200,7 +286,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       }
     }
     setup();
-  }, [refreshData, requestUserLocation]);
+  }, [refreshData]);
 
   const addToilet = useCallback(
     async (input: ToiletFormInput): Promise<string> => {
@@ -247,12 +333,35 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     async (
       toilet: Pick<ToiletWithTrust, 'id' | 'latitude' | 'longitude' | 'name'>
     ): Promise<void> => {
-      await incrementToiletDirectionClicks(toilet.id);
-      await refreshData();
-      await openToiletDirections(toilet.latitude, toilet.longitude, toilet.name);
+      try {
+        await incrementToiletDirectionClicks(toilet.id);
+        await refreshData();
+      } catch {
+        // Non-blocking: still launch in-app navigation if click tracking fails
+      }
+      router.push(`/navigation/${toilet.id}`);
     },
     [refreshData]
   );
+
+  const openExternalDirectionsForToilet = useCallback(
+    async (
+      toilet: Pick<ToiletWithTrust, 'id' | 'latitude' | 'longitude' | 'name'>
+    ): Promise<void> => {
+      await openToiletDirections(
+        toilet.latitude,
+        toilet.longitude,
+        toilet.name,
+        language
+      );
+    },
+    [language]
+  );
+
+  const syncUserLocation = useCallback((coords: UserCoordinates) => {
+    setUserLocation(coords);
+    setLocationPermissionDenied(false);
+  }, []);
 
   return (
     <AppContext.Provider
@@ -264,6 +373,10 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         users,
         currentUser,
         isLoading,
+        isOffline,
+        language,
+        setLanguage,
+        t: TRANSLATIONS[language],
         userLocation,
         locationPermissionDenied,
         filters,
@@ -273,6 +386,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         setSelectedToiletId,
         toastMessage,
         showToast,
+        requestLocationPermission,
         requestUserLocation,
         refreshData,
         addToilet,
@@ -281,6 +395,8 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
         confirmToilet,
         updateDisplayName,
         openDirectionsForToilet,
+        openExternalDirectionsForToilet,
+        syncUserLocation,
         pendingNearMeActivation,
         setPendingNearMeActivation,
       }}

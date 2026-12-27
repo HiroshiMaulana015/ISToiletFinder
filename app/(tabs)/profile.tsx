@@ -34,6 +34,9 @@ export default function ProfileScreen() {
     toastMessage,
     showToast,
     updateDisplayName,
+    language,
+    setLanguage,
+    t,
   } = useAppContext();
 
   const [nameInput, setNameInput] = useState<string>(currentUser.displayName);
@@ -76,18 +79,18 @@ export default function ProfileScreen() {
   const handleSaveName = async () => {
     const trimmed = nameInput.trim();
     if (trimmed.length < 2) {
-      setNameError('Display name must be at least 2 characters.');
+      setNameError(t.profile.nameTooShort);
       return;
     }
     if (trimmed.length > 35) {
-      setNameError('Display name must be 35 characters or fewer.');
+      setNameError(t.profile.nameTooLong);
       return;
     }
 
     setNameError(null);
     await updateDisplayName(trimmed);
     setIsEditingName(false);
-    showToast('Display name saved!');
+    showToast(t.profile.nameSavedToast);
   };
 
   const handleCancelEditName = () => {
@@ -117,7 +120,7 @@ export default function ProfileScreen() {
             </View>
 
             <View style={styles.userInfoColumn}>
-              <Text style={styles.profileLabel}>Local Profile</Text>
+              <Text style={styles.profileLabel}>{t.profile.localProfile}</Text>
               {!isEditingName ? (
                 <View style={styles.displayNameRow}>
                   <Text style={styles.displayNameText} numberOfLines={1}>
@@ -129,7 +132,7 @@ export default function ProfileScreen() {
                       pressed ? styles.editIconButtonPressed : null,
                     ]}
                     onPress={() => setIsEditingName(true)}
-                    accessibilityLabel="Edit display name"
+                    accessibilityLabel={t.profile.displayNameLabel}
                   >
                     <Ionicons
                       name={ICONS.edit.outline}
@@ -144,7 +147,7 @@ export default function ProfileScreen() {
 
           {isEditingName ? (
             <View style={styles.editNameBlock}>
-              <Text style={styles.inputLabel}>Display Name</Text>
+              <Text style={styles.inputLabel}>{t.profile.displayNameLabel}</Text>
               <TextInput
                 style={[
                   styles.nameInput,
@@ -155,7 +158,7 @@ export default function ProfileScreen() {
                   setNameInput(text);
                   if (nameError) setNameError(null);
                 }}
-                placeholder="Enter your display name"
+                placeholder={t.profile.displayNamePlaceholder}
                 placeholderTextColor={COLORS.textMuted}
                 maxLength={35}
                 autoFocus
@@ -172,7 +175,7 @@ export default function ProfileScreen() {
                   ]}
                   onPress={handleCancelEditName}
                 >
-                  <Text style={styles.cancelBtnText}>Cancel</Text>
+                  <Text style={styles.cancelBtnText}>{t.common.cancel}</Text>
                 </Pressable>
 
                 <Pressable
@@ -182,20 +185,99 @@ export default function ProfileScreen() {
                   ]}
                   onPress={handleSaveName}
                 >
-                  <Text style={styles.saveBtnText}>Save</Text>
+                  <Text style={styles.saveBtnText}>{t.common.save}</Text>
                 </Pressable>
               </View>
             </View>
           ) : null}
         </View>
 
+        {/* App Language Row */}
+        <View style={[styles.card, styles.guideMenuRow]}>
+          <View style={styles.guideMenuLeft}>
+            <View style={styles.guideMenuIconCircle}>
+              <Ionicons
+                name={ICONS.globe.outline}
+                size={SIZES.cardTrustIcon}
+                color={COLORS.primary}
+              />
+            </View>
+            <View style={styles.guideMenuTextCol}>
+              <Text style={styles.guideMenuTitle}>{t.profile.languageRowTitle}</Text>
+              <Text style={styles.guideMenuSubtitle}>
+                {t.profile.languageRowSubtitle}
+              </Text>
+            </View>
+          </View>
+          <View style={styles.langToggleTrack}>
+            {(['en', 'tr'] as const).map((lang) => {
+              const active = language === lang;
+              return (
+                <Pressable
+                  key={lang}
+                  onPress={() => setLanguage(lang)}
+                  style={[
+                    styles.langToggleOption,
+                    active ? styles.langToggleOptionActive : null,
+                  ]}
+                  accessibilityRole="button"
+                  accessibilityState={{ selected: active }}
+                  accessibilityLabel={lang === 'en' ? 'English' : 'Turkish'}
+                >
+                  <Text
+                    style={[
+                      styles.langToggleText,
+                      active ? styles.langToggleTextActive : null,
+                    ]}
+                  >
+                    {lang.toUpperCase()}
+                  </Text>
+                </Pressable>
+              );
+            })}
+          </View>
+        </View>
+
+        {/* Offline Istanbul Toilet Guide Menu Row */}
+        <Pressable
+          style={({ pressed }) => [
+            styles.card,
+            styles.guideMenuRow,
+            pressed ? styles.guideMenuRowPressed : null,
+          ]}
+          onPress={() => router.push('/guide')}
+        >
+          <View style={styles.guideMenuLeft}>
+            <View style={styles.guideMenuIconCircle}>
+              <Ionicons
+                name={ICONS.book.outline}
+                size={SIZES.cardTrustIcon}
+                color={COLORS.primary}
+              />
+            </View>
+            <View style={styles.guideMenuTextCol}>
+              <Text style={styles.guideMenuTitle}>
+                {t.profile.guideRowTitle}
+              </Text>
+              <Text style={styles.guideMenuSubtitle}>
+                {t.profile.guideRowSubtitle}
+              </Text>
+            </View>
+          </View>
+          <Ionicons
+            name={ICONS.chevronRight.outline}
+            size={SIZES.mapButtonIcon}
+            color={COLORS.inactive}
+          />
+        </Pressable>
+
         {/* Contributions Summary Card */}
         <View style={styles.card}>
           <View style={styles.contributionsHeaderRow}>
-            <Text style={styles.sectionTitle}>My Contributions</Text>
+            <Text style={styles.sectionTitle}>{t.profile.myContributions}</Text>
             <View style={styles.totalBadge}>
               <Text style={styles.totalBadgeText}>
-                {totalContributions} total
+                {t.profile.totalSuffix(totalContributions)}
               </Text>
             </View>
           </View>
@@ -208,7 +290,7 @@ export default function ProfileScreen() {
                 color={COLORS.primary}
               />
               <Text style={styles.statNumber}>{myToilets.length}</Text>
-              <Text style={styles.statLabel}>Toilets Added</Text>
+              <Text style={styles.statLabel}>{t.profile.toiletsAdded}</Text>
             </View>
 
             <View style={styles.statBox}>
@@ -218,7 +300,7 @@ export default function ProfileScreen() {
                 color={COLORS.verified}
               />
               <Text style={styles.statNumber}>{myConfirmations.length}</Text>
-              <Text style={styles.statLabel}>Confirmations</Text>
+              <Text style={styles.statLabel}>{t.profile.confirmations}</Text>
             </View>
 
             <View style={styles.statBox}>
@@ -228,14 +310,14 @@ export default function ProfileScreen() {
                 color={COLORS.star}
               />
               <Text style={styles.statNumber}>{myReviews.length}</Text>
-              <Text style={styles.statLabel}>Ratings</Text>
+              <Text style={styles.statLabel}>{t.profile.ratings}</Text>
             </View>
           </View>
         </View>
 
         {/* Contributed Toilets List / Empty State */}
         <View style={styles.card}>
-          <Text style={styles.sectionTitle}>Places I Helped Verify</Text>
+          <Text style={styles.sectionTitle}>{t.profile.placesHelpedVerify}</Text>
 
           {contributedToilets.length === 0 ? (
             <View style={styles.emptyContributionsBox}>
@@ -244,9 +326,9 @@ export default function ProfileScreen() {
                 size={SIZES.mapCircleButton}
                 color={COLORS.inactive}
               />
-              <Text style={styles.emptyTitle}>No contributions yet</Text>
+              <Text style={styles.emptyTitle}>{t.profile.noContributionsTitle}</Text>
               <Text style={styles.emptySubtitle}>
-                Add a public toilet, confirm an existing toilet, or leave a star rating to build community trust!
+                {t.profile.noContributionsSubtitle}
               </Text>
             </View>
           ) : (
@@ -258,9 +340,9 @@ export default function ProfileScreen() {
               const myReview = myReviews.find((r) => r.toiletId === toilet.id);
 
               const actionTags: string[] = [];
-              if (addedByMe) actionTags.push('Added');
-              if (confirmedByMe) actionTags.push('Confirmed');
-              if (myReview) actionTags.push(`Rated ${myReview.rating}★`);
+              if (addedByMe) actionTags.push(t.profile.tagAdded);
+              if (confirmedByMe) actionTags.push(t.profile.tagConfirmed);
+              if (myReview) actionTags.push(t.profile.tagRated(myReview.rating));
 
               return (
                 <Pressable
@@ -559,5 +641,68 @@ const styles = StyleSheet.create({
     fontSize: FONT_SIZES.xs,
     color: COLORS.primary,
     fontWeight: FONT_WEIGHTS.medium,
+  },
+  guideMenuRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: SPACING.sm,
+  },
+  guideMenuRowPressed: {
+    backgroundColor: COLORS.iosSecondaryFill,
+  },
+  guideMenuLeft: {
+    flex: 1,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: SPACING.sm + 2,
+  },
+  guideMenuIconCircle: {
+    width: SIZES.headerCircleButton,
+    height: SIZES.headerCircleButton,
+    borderRadius: RADIUS.full,
+    backgroundColor: COLORS.iosTintedBg,
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  guideMenuTextCol: {
+    flex: 1,
+    gap: 2,
+  },
+  guideMenuTitle: {
+    fontFamily: FONTS.body,
+    fontSize: FONT_SIZES.sm,
+    fontWeight: FONT_WEIGHTS.bold,
+    color: COLORS.text,
+  },
+  guideMenuSubtitle: {
+    fontFamily: FONTS.body,
+    fontSize: FONT_SIZES.xs,
+    color: COLORS.textSecondary,
+  },
+  langToggleTrack: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: COLORS.iosSecondaryFill,
+    borderRadius: RADIUS.full,
+    padding: 2,
+    gap: 2,
+  },
+  langToggleOption: {
+    paddingHorizontal: SPACING.sm,
+    paddingVertical: 5,
+    borderRadius: RADIUS.full,
+  },
+  langToggleOptionActive: {
+    backgroundColor: COLORS.primary,
+  },
+  langToggleText: {
+    fontFamily: FONTS.body,
+    fontSize: FONT_SIZES.xs,
+    fontWeight: FONT_WEIGHTS.detail,
+    color: COLORS.textSecondary,
+  },
+  langToggleTextActive: {
+    color: COLORS.onPrimary,
   },
 });

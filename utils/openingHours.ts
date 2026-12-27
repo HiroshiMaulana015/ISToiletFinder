@@ -1,3 +1,4 @@
+import { Language, TRANSLATIONS } from '../constants/translations';
 import { OpeningHours } from '../types';
 
 function parseTimeToMinutes(timeStr?: string): number | null {
@@ -47,12 +48,16 @@ export function isToiletOpenNow(
   return currentMinutes >= openMinutes || currentMinutes <= closeMinutes;
 }
 
-export function formatOpeningHours(openingHours: OpeningHours): string {
+export function formatOpeningHours(
+  openingHours: OpeningHours,
+  language: Language = 'en'
+): string {
+  const t = TRANSLATIONS[language];
   if (openingHours.is24Hours) {
-    return '24/7';
+    return t.hours.label247;
   }
   if (openingHours.openTime && openingHours.closeTime) {
     return `${openingHours.openTime} - ${openingHours.closeTime}`;
   }
-  return 'Hours not specified';
+  return t.hours.notSpecified;
 }

@@ -10,8 +10,11 @@ import {
   ICONS,
 } from '../../constants/theme';
 import { FloatingTabBar } from '../../components/FloatingTabBar';
+import { useAppContext } from '../../context/AppContext';
 
 export default function TabsLayout() {
+  const { t } = useAppContext();
+
   return (
     <Tabs
       tabBar={(props) => <FloatingTabBar {...props} />}
@@ -36,7 +39,7 @@ export default function TabsLayout() {
       <Tabs.Screen
         name="map"
         options={{
-          title: 'Map',
+          title: t.tabs.map,
           headerShown: false,
           tabBarIcon: ({ focused, size }) => (
             <Ionicons
@@ -50,8 +53,8 @@ export default function TabsLayout() {
       <Tabs.Screen
         name="list"
         options={{
-          title: 'List',
-          headerTitle: 'Nearby Toilets',
+          title: t.tabs.list,
+          headerTitle: t.tabs.listHeader,
           tabBarIcon: ({ focused, size }) => (
             <Ionicons
               name={focused ? ICONS.list.filled : ICONS.list.outline}
@@ -64,8 +67,8 @@ export default function TabsLayout() {
       <Tabs.Screen
         name="add"
         options={{
-          title: 'Add',
-          headerTitle: 'Add a Public Toilet',
+          title: t.tabs.add,
+          headerTitle: t.tabs.addHeader,
           tabBarIcon: ({ focused, size }) => (
             <Ionicons
               name={focused ? ICONS.add.filled : ICONS.add.outline}
@@ -78,8 +81,8 @@ export default function TabsLayout() {
       <Tabs.Screen
         name="profile"
         options={{
-          title: 'Profile',
-          headerTitle: 'My Profile',
+          title: t.tabs.profile,
+          headerTitle: t.tabs.profileHeader,
           tabBarIcon: ({ focused, size }) => (
             <Ionicons
               name={focused ? ICONS.profile.filled : ICONS.profile.outline}

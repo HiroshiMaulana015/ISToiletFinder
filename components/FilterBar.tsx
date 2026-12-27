@@ -18,6 +18,7 @@ import {
   SPACING,
   WHEELCHAIR_ICON,
 } from '../constants/theme';
+import { useAppContext } from '../context/AppContext';
 
 export interface ToiletFilters {
   freeOnly: boolean;
@@ -33,16 +34,16 @@ interface FilterBarProps {
 
 interface FilterChipConfig {
   key: keyof ToiletFilters;
-  label: string;
+  labelKey: 'openNow' | 'free' | 'accessible';
   showWheelchairIcon?: boolean;
 }
 
 const FILTER_CHIPS: FilterChipConfig[] = [
-  { key: 'openNowOnly', label: 'Open now' },
-  { key: 'freeOnly', label: 'Free' },
+  { key: 'openNowOnly', labelKey: 'openNow' },
+  { key: 'freeOnly', labelKey: 'free' },
   {
     key: 'accessibleOnly',
-    label: 'Accessible',
+    labelKey: 'accessible',
     showWheelchairIcon: true,
   },
 ];
@@ -52,6 +53,8 @@ export function FilterBar({
   onToggleFilter,
   floating = false,
 }: FilterBarProps) {
+  const { t } = useAppContext();
+
   return (
     <View style={floating ? styles.floatingWrapper : styles.barWrapper}>
       <ScrollView
@@ -123,7 +126,7 @@ export function FilterBar({
                 ]}
                 numberOfLines={1}
               >
-                {chip.label}
+                {t.filters[chip.labelKey]}
               </Text>
             </Pressable>
           );

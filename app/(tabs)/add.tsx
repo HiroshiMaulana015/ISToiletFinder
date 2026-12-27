@@ -77,12 +77,31 @@ export default function AddToiletScreen() {
   const {
     toilets,
     userLocation,
+    language,
+    t,
     requestUserLocation,
     addToilet,
     editToilet,
     setSelectedToiletId,
     showToast,
   } = useAppContext();
+
+  const paymentOptions: { key: PaymentMethod; label: string }[] = [
+    { key: 'istanbulkart', label: t.payments.istanbulkart },
+    { key: 'bankcard', label: t.payments.bankcard },
+    { key: 'cash', label: t.payments.cash },
+  ];
+
+  const typeOptions: {
+    key: keyof ToiletTypes;
+    label: string;
+    showWheelchair?: boolean;
+  }[] = [
+    { key: 'sit', label: t.types.sit },
+    { key: 'squat', label: t.types.squat },
+    { key: 'urinal', label: t.types.urinal },
+    { key: 'accessible', label: t.types.accessible, showWheelchair: true },
+  ];
 
   const miniMapRef = useRef<MapView | null>(null);
   const fullMapRef = useRef<MapView | null>(null);
@@ -148,12 +167,12 @@ export default function AddToiletScreen() {
   const handleCancelPress = useCallback(() => {
     if (isFormDraftModified(draft, baselineDraft)) {
       Alert.alert(
-        'Discard changes?',
-        'You have unsaved changes on this form. Do you want to discard them?',
+        t.add.discardTitle,
+        t.add.discardBody,
         [
-          { text: 'Keep editing', style: 'cancel' },
+          { text: t.add.keepEditing, style: 'cancel' },
           {
-            text: 'Discard',
+            text: t.add.discard,
             style: 'destructive',
             onPress: performCancelToList,
           },
@@ -162,7 +181,7 @@ export default function AddToiletScreen() {
     } else {
       performCancelToList();
     }
-  }, [draft, baselineDraft, performCancelToList]);
+  }, [draft, baselineDraft, performCancelToList, t]);
 
   const cancelHandlerRef = useRef(handleCancelPress);
   cancelHandlerRef.current = handleCancelPress;
@@ -252,10 +271,7 @@ export default function AddToiletScreen() {
   const handleUseCurrentLocation = async () => {
     const coords = userLocation ?? (await requestUserLocation());
     if (!coords) {
-      Alert.alert(
-        'Location Permission Denied',
-        'Could not read your GPS position. You can still tap anywhere on the map to choose the toilet location.'
-      );
+      Alert.alert(t.add.gpsDeniedTitle, t.add.gpsDeniedBody);
       return;
     }
 
@@ -271,10 +287,7 @@ export default function AddToiletScreen() {
   const handlePickFromGallery = async () => {
     const permission = await ImagePicker.requestMediaLibraryPermissionsAsync();
     if (!permission.granted) {
-      Alert.alert(
-        'Photo Permission Denied',
-        'Please allow photo library access to attach a photo from your gallery.'
-      );
+      Alert.alert(t.add.photoDeniedTitle, t.add.photoDeniedBody);
       return;
     }
 
@@ -293,10 +306,7 @@ export default function AddToiletScreen() {
   const handleTakePhoto = async () => {
     const permission = await ImagePicker.requestCameraPermissionsAsync();
     if (!permission.granted) {
-      Alert.alert(
-        'Camera Permission Denied',
-        'Please allow camera access to take a photo of the toilet.'
-      );
+      Alert.alert(t.add.cameraDeniedTitle, t.add.cameraDeniedBody);
       return;
     }
 
@@ -313,11 +323,11 @@ export default function AddToiletScreen() {
 
   const handleSubmit = async () => {
     setSubmitError(null);
-    const validationErrors = validateToiletForm(draft);
+    const validationErrors = validateToiletForm(draft, language);
 
     setErrors(validationErrors);
     if (hasValidationErrors(validationErrors)) {
-      setSubmitError('Please check the highlighted fields above.');
+      setSubmitError(t.add.checkFieldsError);
       return;
     }
 
@@ -347,21 +357,19 @@ export default function AddToiletScreen() {
         const updatedId = editingToilet.id;
         await editToilet(updatedId, formInput);
         setSelectedToiletId(updatedId);
-        showToast('Update submitted. Thank you!');
+        showToast(t.add.updateToast);
         applyFormReset(null);
         router.setParams({ editId: undefined });
         router.navigate('/(tabs)/map');
       } else {
         const createdId = await addToilet(formInput);
         setSelectedToiletId(createdId);
-        showToast('Toilet added. Thank you for contributing!');
+        showToast(t.add.addToast);
         applyFormReset(null);
         router.navigate('/(tabs)/map');
       }
     } catch {
-      setSubmitError(
-        'Could not save the toilet to the database. Please try again.'
-      );
+      setSubmitError(t.add.saveDbError);
     }
   };
 
@@ -372,8 +380,8 @@ export default function AddToiletScreen() {
           headerShown: true,
           tabBarStyle: { display: 'none' },
           headerTitle: editingToilet
-            ? 'Suggest an Update'
-            : 'Add a Public Toilet',
+            ? t.tabs.suggestHeader
+            : t.tabs.addHeader,
           headerLeft: () => (
             <TouchableOpacity
               onPress={handleCancelPress}
@@ -398,14 +406,16 @@ export default function AddToiletScreen() {
       >
         {/* PART 1: Toilet Details Card */}
         <View style={styles.card}>
-          <Text style={styles.cardGroupTitle}>Toilet details</Text>
+          <Text style={styles.cardGroupTitle}>
+            {t.add.toiletDetailsHeading}
+          </Text>
 
           {/* 1. Toilet Name */}
           <View style={styles.sectionBlock}>
-            <Text style={styles.fieldLabel}>Toilet Name *</Text>
+            <Text style={styles.fieldLabel}>{t.add.nameLabel}</Text>
             <TextInput
               style={[styles.textInput, errors.name ? styles.inputError : null]}
-              placeholder="e.g. Sultanahmet Meydanı Genel WC"
+              placeholder={t.add.namePlaceholder}
               placeholderTextColor={COLORS.textMuted}
               value={draft.name}
               onChangeText={(text) => updateField('name', text)}
@@ -416,11 +426,11 @@ export default function AddToiletScreen() {
 
             {/* 2. Address */}
             <Text style={[styles.fieldLabel, styles.fieldSpacingTop]}>
-              Address (optional)
+              {t.add.addressLabel}
             </Text>
             <TextInput
               style={styles.textInput}
-              placeholder="e.g. Sultan Ahmet, Atmeydanı Cd., Fatih"
+              placeholder={t.add.addressPlaceholder}
               placeholderTextColor={COLORS.textMuted}
               value={draft.address}
               onChangeText={(text) => updateField('address', text)}
@@ -432,7 +442,9 @@ export default function AddToiletScreen() {
           {/* 3. Map Point */}
           <View style={styles.sectionBlock}>
             <View style={styles.rowBetween}>
-              <Text style={styles.fieldLabelNoMargin}>Map Point *</Text>
+              <Text style={styles.fieldLabelNoMargin}>
+                {t.add.mapPointLabel}
+              </Text>
 
               <Pressable
                 style={({ pressed }) => [
@@ -462,7 +474,7 @@ export default function AddToiletScreen() {
                     },
                   ]}
                 >
-                  Use my location
+                  {t.add.useMyLocation}
                 </Text>
               </Pressable>
             </View>
@@ -515,8 +527,10 @@ export default function AddToiletScreen() {
             </View>
 
             <Text style={styles.mapHintText}>
-              Tap map or expand to full screen ({draft.latitude.toFixed(4)},{' '}
-              {draft.longitude.toFixed(4)})
+              {t.add.mapHint(
+                draft.latitude.toFixed(4),
+                draft.longitude.toFixed(4)
+              )}
             </Text>
 
             {errors.location ? (
@@ -528,7 +542,7 @@ export default function AddToiletScreen() {
 
           {/* 4. Entry Fee (Paid on left, Free on right; fee input box under Price text) */}
           <View style={styles.sectionBlock}>
-            <Text style={styles.fieldLabel}>Entry Fee</Text>
+            <Text style={styles.fieldLabel}>{t.add.entryFeeLabel}</Text>
 
             <View style={styles.segmentedRow}>
               <Pressable
@@ -552,7 +566,7 @@ export default function AddToiletScreen() {
                     },
                   ]}
                 >
-                  Paid
+                  {t.common.paid}
                 </Text>
               </Pressable>
 
@@ -577,14 +591,14 @@ export default function AddToiletScreen() {
                     },
                   ]}
                 >
-                  Free
+                  {t.common.free}
                 </Text>
               </Pressable>
             </View>
 
             {!draft.isFree ? (
               <View style={styles.paidDetailsBlock}>
-                <Text style={styles.subFieldLabel}>Price (TRY) *</Text>
+                <Text style={styles.subFieldLabel}>{t.add.priceLabel}</Text>
                 <View
                   style={[
                     styles.priceInputBoxUnderText,
@@ -607,10 +621,10 @@ export default function AddToiletScreen() {
                 ) : null}
 
                 <Text style={[styles.subFieldLabel, styles.fieldSpacingTop]}>
-                  Payment Methods *
+                  {t.add.paymentMethodsLabel}
                 </Text>
                 <View style={styles.checkboxGrid}>
-                  {PAYMENT_OPTIONS.map((option) => {
+                  {paymentOptions.map((option) => {
                     const isSelected = draft.paymentMethods.includes(
                       option.key
                     );
@@ -664,7 +678,9 @@ export default function AddToiletScreen() {
           {/* 5. Opening Hours (Rolling Wheel Picker instead of keyboard typing) */}
           <View style={styles.sectionBlock}>
             <View style={styles.rowBetween}>
-              <Text style={styles.fieldLabelNoMargin}>Opening Hours</Text>
+              <Text style={styles.fieldLabelNoMargin}>
+                {t.add.openingHoursLabel}
+              </Text>
 
               <Pressable
                 style={({ pressed }) => [
@@ -692,7 +708,7 @@ export default function AddToiletScreen() {
                     },
                   ]}
                 >
-                  Open 24/7
+                  {t.hours.open247}
                 </Text>
               </Pressable>
             </View>
@@ -700,7 +716,7 @@ export default function AddToiletScreen() {
             {!draft.is24Hours ? (
               <View style={styles.hoursInputRow}>
                 <View style={styles.hourInputGroup}>
-                  <Text style={styles.subFieldLabel}>Opens *</Text>
+                  <Text style={styles.subFieldLabel}>{t.add.opensLabel}</Text>
                   <Pressable
                     style={({ pressed }) => [
                       styles.rollingTimeSelector,
@@ -723,7 +739,7 @@ export default function AddToiletScreen() {
                 <Text style={styles.timeDash}>–</Text>
 
                 <View style={styles.hourInputGroup}>
-                  <Text style={styles.subFieldLabel}>Closes *</Text>
+                  <Text style={styles.subFieldLabel}>{t.add.closesLabel}</Text>
                   <Pressable
                     style={({ pressed }) => [
                       styles.rollingTimeSelector,
@@ -754,10 +770,10 @@ export default function AddToiletScreen() {
 
           {/* 6. Toilet Types */}
           <View style={styles.sectionBlock}>
-            <Text style={styles.fieldLabel}>Toilet Types *</Text>
+            <Text style={styles.fieldLabel}>{t.add.toiletTypesLabel}</Text>
 
             <View style={styles.typesTwoColGrid}>
-              {TYPE_OPTIONS.map((option) => {
+              {typeOptions.map((option) => {
                 const isChecked = draft.types[option.key];
                 return (
                   <Pressable
@@ -814,7 +830,9 @@ export default function AddToiletScreen() {
             onPress={() => setIsMoreDetailsOpen((prev) => !prev)}
             activeOpacity={0.75}
           >
-            <Text style={styles.cardGroupTitleNoMargin}>More details</Text>
+            <Text style={styles.cardGroupTitleNoMargin}>
+              {t.add.moreDetailsHeading}
+            </Text>
             <Ionicons
               name={
                 isMoreDetailsOpen
@@ -831,7 +849,7 @@ export default function AddToiletScreen() {
               <View style={styles.sectionDividerTop} />
 
               {/* Photo */}
-              <Text style={styles.fieldLabel}>Photo (optional)</Text>
+              <Text style={styles.fieldLabel}>{t.add.photoLabel}</Text>
               {draft.photoUri ? (
                 <View style={styles.photoPreviewContainer}>
                   <Image
@@ -859,7 +877,9 @@ export default function AddToiletScreen() {
                     size={SIZES.mapCircleButton}
                     color={COLORS.inactive}
                   />
-                  <Text style={styles.photoEmptyText}>No photo selected</Text>
+                  <Text style={styles.photoEmptyText}>
+                    {t.add.noPhotoSelected}
+                  </Text>
                 </View>
               )}
 
@@ -876,7 +896,7 @@ export default function AddToiletScreen() {
                     size={SIZES.detailIcon}
                     color={COLORS.primary}
                   />
-                  <Text style={styles.photoActionBtnText}>Gallery</Text>
+                  <Text style={styles.photoActionBtnText}>{t.add.gallery}</Text>
                 </Pressable>
 
                 <Pressable
@@ -891,17 +911,17 @@ export default function AddToiletScreen() {
                     size={SIZES.detailIcon}
                     color={COLORS.primary}
                   />
-                  <Text style={styles.photoActionBtnText}>Camera</Text>
+                  <Text style={styles.photoActionBtnText}>{t.add.camera}</Text>
                 </Pressable>
               </View>
 
               <View style={styles.sectionDivider} />
 
               {/* Description */}
-              <Text style={styles.fieldLabel}>Description (optional)</Text>
+              <Text style={styles.fieldLabel}>{t.add.descriptionLabel}</Text>
               <TextInput
                 style={[styles.textInput, styles.multilineInput]}
-                placeholder="e.g. Clean municipal toilet near the tram stop..."
+                placeholder={t.add.descriptionPlaceholder}
                 placeholderTextColor={COLORS.textMuted}
                 value={draft.description}
                 onChangeText={(text) => updateField('description', text)}
@@ -938,7 +958,7 @@ export default function AddToiletScreen() {
           ]}
           onPress={handleCancelPress}
         >
-          <Text style={styles.cancelBottomButtonText}>Cancel</Text>
+          <Text style={styles.cancelBottomButtonText}>{t.common.cancel}</Text>
         </Pressable>
 
         <Pressable
@@ -949,7 +969,7 @@ export default function AddToiletScreen() {
           onPress={handleSubmit}
         >
           <Text style={styles.saveBottomButtonText}>
-            {editingToilet ? 'Save update' : 'Add toilet'}
+            {editingToilet ? t.add.saveUpdateBtn : t.add.addToiletBtn}
           </Text>
         </Pressable>
       </View>
@@ -959,8 +979,8 @@ export default function AddToiletScreen() {
         visible={activeTimePicker !== null}
         title={
           activeTimePicker === 'openTime'
-            ? 'Select Opening Time'
-            : 'Select Closing Time'
+            ? t.add.selectOpenTitle
+            : t.add.selectCloseTitle
         }
         value={
           activeTimePicker === 'openTime' ? draft.openTime : draft.closeTime
@@ -1039,7 +1059,7 @@ export default function AddToiletScreen() {
 
             <View style={styles.fullMapHintPill}>
               <Text style={styles.fullMapHintText}>
-                Tap anywhere or drag the pin
+                {t.add.fullMapHint}
               </Text>
             </View>
           </View>
@@ -1047,7 +1067,7 @@ export default function AddToiletScreen() {
           {/* Floating My-Location Circle Button */}
           <Pressable
             onPress={handleUseCurrentLocation}
-            accessibilityLabel="Use my location"
+            accessibilityLabel={t.add.useMyLocation}
             style={({ pressed }) => [
               styles.fullMapMyLocationBtn,
               { bottom: Math.max(insets.bottom, SPACING.md) + SIZES.appleButtonLg + SPACING.md },
@@ -1077,7 +1097,9 @@ export default function AddToiletScreen() {
               ]}
               onPress={() => setIsFullMapVisible(false)}
             >
-              <Text style={styles.saveBottomButtonText}>Confirm location</Text>
+              <Text style={styles.saveBottomButtonText}>
+                {t.add.confirmLocationBtn}
+              </Text>
             </Pressable>
           </View>
         </View>

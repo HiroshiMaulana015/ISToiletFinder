@@ -1,4 +1,5 @@
 import { ISTANBUL_INITIAL_REGION } from '../constants/theme';
+import { Language, TRANSLATIONS } from '../constants/translations';
 import { PaymentMethod, Toilet, ToiletTypes } from '../types';
 
 export interface ToiletFormDraft {
@@ -118,12 +119,14 @@ const TIME_24H_REGEX = /^([01]\d|2[0-3]):([0-5]\d)$/;
 
 // Validates all form fields and returns an object with field-specific error messages.
 export function validateToiletForm(
-  draft: ToiletFormDraft
+  draft: ToiletFormDraft,
+  language: Language = 'en'
 ): ToiletValidationErrors {
+  const t = TRANSLATIONS[language];
   const errors: ToiletValidationErrors = {};
 
   if (!draft.name || draft.name.trim().length < 3) {
-    errors.name = 'Please enter a toilet name (at least 3 characters).';
+    errors.name = t.validation.name;
   }
 
   if (!draft.isFree) {
@@ -134,13 +137,11 @@ export function validateToiletForm(
       parsedPrice <= 0 ||
       parsedPrice > 500
     ) {
-      errors.price =
-        'Please enter a valid price in TRY (for example, 5 or 10).';
+      errors.price = t.validation.price;
     }
 
     if (draft.paymentMethods.length === 0) {
-      errors.paymentMethods =
-        'Please select at least one payment method for a paid toilet.';
+      errors.paymentMethods = t.validation.paymentMethods;
     }
   }
 
@@ -148,8 +149,7 @@ export function validateToiletForm(
     const isOpenValid = TIME_24H_REGEX.test(draft.openTime.trim());
     const isCloseValid = TIME_24H_REGEX.test(draft.closeTime.trim());
     if (!isOpenValid || !isCloseValid) {
-      errors.openingHours =
-        'Please enter valid 24-hour times in HH:MM format (e.g. 07:00 and 22:00).';
+      errors.openingHours = t.validation.openingHours;
     }
   }
 
@@ -159,7 +159,7 @@ export function validateToiletForm(
     draft.types.urinal ||
     draft.types.accessible;
   if (!hasAnyType) {
-    errors.types = 'Please select at least one available toilet type.';
+    errors.types = t.validation.types;
   }
 
   if (
@@ -170,8 +170,7 @@ export function validateToiletForm(
     draft.longitude < 28.3 ||
     draft.longitude > 29.7
   ) {
-    errors.location =
-      'Please select a valid location within Istanbul on the map or use your GPS.';
+    errors.location = t.validation.location;
   }
 
   return errors;

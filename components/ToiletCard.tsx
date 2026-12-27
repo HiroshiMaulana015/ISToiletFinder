@@ -23,6 +23,7 @@ import {
   WHEELCHAIR_ICON,
 } from '../constants/theme';
 import { ToiletWithTrust } from '../types';
+import { useAppContext } from '../context/AppContext';
 import { formatDistance } from '../utils/location';
 import { isToiletOpenNow } from '../utils/openingHours';
 
@@ -43,21 +44,22 @@ export function ToiletCard({
   onPressDetails,
   style,
 }: ToiletCardProps) {
+  const { t } = useAppContext();
   const isVerified = toilet.trust.isVerified;
   const isOpen = isToiletOpenNow(toilet.openingHours);
 
   const openStatusLabel = toilet.openingHours.is24Hours
-    ? 'Open 24/7'
+    ? t.hours.open247
     : isOpen
-      ? 'Open now'
-      : 'Closed';
+      ? t.hours.openNow
+      : t.hours.closed;
 
   const openStatusColor = isOpen ? COLORS.verified : COLORS.danger;
 
   const nonAccessibleTypeLabels: string[] = [];
-  if (toilet.types.sit) nonAccessibleTypeLabels.push('Sit');
-  if (toilet.types.squat) nonAccessibleTypeLabels.push('Squat');
-  if (toilet.types.urinal) nonAccessibleTypeLabels.push('Urinal');
+  if (toilet.types.sit) nonAccessibleTypeLabels.push(t.types.sit);
+  if (toilet.types.squat) nonAccessibleTypeLabels.push(t.types.squat);
+  if (toilet.types.urinal) nonAccessibleTypeLabels.push(t.types.urinal);
 
   return (
     <TouchableOpacity
@@ -73,7 +75,11 @@ export function ToiletCard({
             <Text style={styles.title} numberOfLines={1}>
               {toilet.name}
             </Text>
-            {isVerified ? (
+            {toilet.trust.badgeLabel === 'İBB' ? (
+              <View style={styles.ibbBadge}>
+                <Text style={styles.ibbBadgeText}>İBB</Text>
+              </View>
+            ) : isVerified ? (
               <Ionicons
                 name={ICONS.confirm.filled}
                 size={SIZES.mapButtonIcon}
@@ -94,7 +100,7 @@ export function ToiletCard({
               color={COLORS.primary}
             />
             <Text style={styles.priceOutlineText}>
-              {toilet.isFree ? 'Free' : `₺${toilet.price}`}
+              {toilet.isFree ? t.common.free : `₺${toilet.price}`}
             </Text>
           </View>
 
@@ -154,7 +160,7 @@ export function ToiletCard({
               <Text style={styles.statText}>
                 {toilet.trust.ratingCount > 0
                   ? `${toilet.trust.averageRating.toFixed(1)} (${toilet.trust.ratingCount})`
-                  : 'No ratings'}
+                  : t.trust.noRatings}
               </Text>
             </View>
 
@@ -195,7 +201,7 @@ export function ToiletCard({
                 size={SIZES.detailIcon}
                 color={COLORS.onPrimary}
               />
-              <Text style={styles.directionsButtonText}>Navigate</Text>
+              <Text style={styles.directionsButtonText}>{t.card.navigate}</Text>
             </Pressable>
           ) : null}
 
@@ -210,7 +216,7 @@ export function ToiletCard({
                 onPressDetails();
               }}
             >
-              <Text style={styles.directionsButtonText}>Details</Text>
+              <Text style={styles.directionsButtonText}>{t.card.details}</Text>
               <Ionicons
                 name={ICONS.chevronRight.outline}
                 size={SIZES.detailIcon}
@@ -254,6 +260,19 @@ const styles = StyleSheet.create({
     fontSize: FONT_SIZES.cardTitle,
     fontWeight: FONT_WEIGHTS.bold,
     color: COLORS.text,
+  },
+  ibbBadge: {
+    backgroundColor: COLORS.nearMeSurface,
+    paddingHorizontal: SPACING.xs + 2,
+    paddingVertical: 2,
+    borderRadius: RADIUS.xs,
+    borderCurve: CORNER_CURVE,
+  },
+  ibbBadgeText: {
+    fontFamily: FONTS.body,
+    fontSize: FONT_SIZES.tabLabel,
+    fontWeight: FONT_WEIGHTS.bold,
+    color: COLORS.onPrimary,
   },
   detailsRow: {
     flexDirection: 'row',

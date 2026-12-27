@@ -11,13 +11,21 @@ import {
   SPACING,
 } from '../constants/theme';
 import { ToiletTrustInfo } from '../types';
+import { useAppContext } from '../context/AppContext';
 
 interface VerifiedBadgeProps {
   trust: ToiletTrustInfo;
 }
 
 export function VerifiedBadge({ trust }: VerifiedBadgeProps) {
+  const { t } = useAppContext();
   const isVerified = trust.isVerified;
+  const labelText =
+    trust.badgeLabel === 'İBB'
+      ? 'İBB'
+      : isVerified
+        ? t.trust.verified
+        : t.trust.unverified;
 
   return (
     <View
@@ -39,7 +47,7 @@ export function VerifiedBadge({ trust }: VerifiedBadgeProps) {
           { color: isVerified ? COLORS.verified : COLORS.unverified },
         ]}
       >
-        {trust.badgeLabel}
+        {labelText}
       </Text>
     </View>
   );

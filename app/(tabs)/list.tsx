@@ -47,6 +47,7 @@ export default function ListScreen() {
     resetFilters,
     requestUserLocation,
     openDirectionsForToilet,
+    t,
   } = useAppContext();
 
   const [selectedId, setSelectedId] = useState<string | null>(null);
@@ -74,7 +75,7 @@ export default function ListScreen() {
     return (
       <View style={styles.centered}>
         <ActivityIndicator size="large" color={COLORS.primary} />
-        <Text style={styles.loadingText}>Loading nearby toilets...</Text>
+        <Text style={styles.loadingText}>{t.list.loading}</Text>
       </View>
     );
   }
@@ -98,14 +99,14 @@ export default function ListScreen() {
             color={COLORS.danger}
           />
           <Text style={styles.permissionText}>
-            Location permission denied. Distances shown from central Istanbul — tap to retry GPS.
+            {t.list.permissionBanner}
           </Text>
         </TouchableOpacity>
       ) : null}
 
       <View style={styles.summaryBar}>
         <Text style={styles.summaryText}>
-          Showing {sortedToilets.length} of {toilets.length} toilets • Tap to select, swipe left for details
+          {t.list.summary(sortedToilets.length, toilets.length)}
         </Text>
       </View>
 
@@ -117,9 +118,9 @@ export default function ListScreen() {
               size={SIZES.mapCircleButton}
               color={COLORS.inactive}
             />
-            <Text style={styles.emptyTitle}>No toilets match these filters</Text>
+            <Text style={styles.emptyTitle}>{t.list.emptyTitle}</Text>
             <Text style={styles.emptySubtitle}>
-              Try turning off one of the filters above or reset all filters below.
+              {t.list.emptySubtitle}
             </Text>
             <Pressable
               style={({ pressed }) => [
@@ -128,7 +129,7 @@ export default function ListScreen() {
               ]}
               onPress={resetFilters}
             >
-              <Text style={styles.resetButtonText}>Reset Filters</Text>
+              <Text style={styles.resetButtonText}>{t.common.resetFilters}</Text>
             </Pressable>
           </View>
         </View>

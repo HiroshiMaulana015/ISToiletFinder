@@ -232,6 +232,18 @@ export const ICONS: Record<string, ToggleIconPair> = {
     outline: 'open-outline',
     filled: 'open',
   },
+  book: {
+    outline: 'book-outline',
+    filled: 'book',
+  },
+  wifiOff: {
+    outline: 'cloud-offline-outline',
+    filled: 'cloud-offline',
+  },
+  globe: {
+    outline: 'globe-outline',
+    filled: 'globe',
+  },
 };
 
 export const WHEELCHAIR_ICON = 'wheelchair' as const;

@@ -13,7 +13,8 @@ export const MIN_RATINGS_FOR_VERIFIED = 2;
  */
 export function calculateToiletTrust(
   reviews: Review[],
-  confirmations: Confirmation[]
+  confirmations: Confirmation[],
+  isOfficialIbb = false
 ): ToiletTrustInfo {
   // Count distinct users who confirmed this toilet exists
   const uniqueConfirmedUsers = new Set(confirmations.map((item) => item.userId));
@@ -33,12 +34,13 @@ export function calculateToiletTrust(
     ratingCount > 0 ? Number((totalScore / ratingCount).toFixed(1)) : 0;
 
   const isVerified =
-    confirmationCount >= MIN_CONFIRMATIONS_FOR_VERIFIED &&
-    ratingCount >= MIN_RATINGS_FOR_VERIFIED;
+    isOfficialIbb ||
+    (confirmationCount >= MIN_CONFIRMATIONS_FOR_VERIFIED &&
+      ratingCount >= MIN_RATINGS_FOR_VERIFIED);
 
   return {
     isVerified,
-    badgeLabel: isVerified ? 'Verified' : 'Unverified',
+    badgeLabel: isOfficialIbb ? 'İBB' : isVerified ? 'Verified' : 'Unverified',
     averageRating,
     ratingCount,
     confirmationCount,

@@ -9,7 +9,74 @@ import {
   FONT_SIZES,
   FONT_WEIGHTS,
 } from '../constants/theme';
-import { AppProvider } from '../context/AppContext';
+import { AppProvider, useAppContext } from '../context/AppContext';
+
+function RootStack() {
+  const { t } = useAppContext();
+
+  return (
+    <Stack
+      screenOptions={{
+        headerStyle: { backgroundColor: COLORS.primary },
+        headerTintColor: COLORS.onPrimary,
+        headerTitleStyle: {
+          fontFamily: FONTS.display,
+          fontWeight: FONT_WEIGHTS.bold,
+          fontSize: FONT_SIZES.headerTitle,
+        },
+        headerBackTitleStyle: {
+          fontFamily: FONTS.body,
+          fontSize: FONT_SIZES.sm,
+        },
+        contentStyle: { backgroundColor: COLORS.background },
+      }}
+    >
+      <Stack.Screen
+        name="index"
+        options={{ headerShown: false, animation: 'fade' }}
+      />
+      <Stack.Screen
+        name="(tabs)"
+        options={{ headerShown: false, gestureEnabled: false }}
+      />
+      <Stack.Screen
+        name="toilet/[id]"
+        options={{
+          title: t.nav.toiletDetails,
+          headerBackTitle: t.common.back,
+          headerShown: false,
+          animation: 'slide_from_right',
+          animationDuration: 280,
+          gestureEnabled: true,
+          fullScreenGestureEnabled: true,
+        }}
+      />
+      <Stack.Screen
+        name="nearby"
+        options={{
+          title: t.nav.nearbyTitle,
+          headerBackTitle: t.tabs.map,
+        }}
+      />
+      <Stack.Screen
+        name="guide"
+        options={{
+          title: t.nav.guideTitle,
+          headerBackTitle: t.common.back,
+          animation: 'slide_from_right',
+        }}
+      />
+      <Stack.Screen
+        name="navigation/[id]"
+        options={{
+          headerShown: false,
+          gestureEnabled: false,
+          animation: 'slide_from_bottom',
+        }}
+      />
+    </Stack>
+  );
+}
 
 export default function RootLayout() {
   const [fontsLoaded, fontError] = useFonts({
@@ -29,58 +96,7 @@ export default function RootLayout() {
   return (
     <AppProvider>
       <StatusBar style="light" />
-      <Stack
-        screenOptions={{
-          headerStyle: { backgroundColor: COLORS.primary },
-          headerTintColor: COLORS.onPrimary,
-          headerTitleStyle: {
-            fontFamily: FONTS.display,
-            fontWeight: FONT_WEIGHTS.bold,
-            fontSize: FONT_SIZES.headerTitle,
-          },
-          headerBackTitleStyle: {
-            fontFamily: FONTS.body,
-            fontSize: FONT_SIZES.sm,
-          },
-          contentStyle: { backgroundColor: COLORS.background },
-        }}
-      >
-        <Stack.Screen
-          name="index"
-          options={{ headerShown: false, animation: 'fade' }}
-        />
-        <Stack.Screen
-          name="(tabs)"
-          options={{ headerShown: false, gestureEnabled: false }}
-        />
-        <Stack.Screen
-          name="toilet/[id]"
-          options={{
-            title: 'Toilet Details',
-            headerBackTitle: 'Back',
-            headerShown: false,
-            animation: 'slide_from_right',
-            animationDuration: 280,
-            gestureEnabled: true,
-            fullScreenGestureEnabled: true,
-          }}
-        />
-        <Stack.Screen
-          name="nearby"
-          options={{
-            title: 'Toilets Within 500 m',
-            headerBackTitle: 'Map',
-          }}
-        />
-        <Stack.Screen
-          name="navigation/[id]"
-          options={{
-            headerShown: false,
-            gestureEnabled: false,
-            animation: 'slide_from_bottom',
-          }}
-        />
-      </Stack>
+      <RootStack />
     </AppProvider>
   );
 }

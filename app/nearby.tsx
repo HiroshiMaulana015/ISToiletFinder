@@ -49,6 +49,7 @@ export default function NearbyToiletsScreen() {
     filters,
     toggleFilter,
     openDirectionsForToilet,
+    t,
   } = useAppContext();
 
   const [selectedId, setSelectedId] = useState<string | null>(
@@ -164,7 +165,7 @@ export default function NearbyToiletsScreen() {
 
       <View style={styles.summaryBar}>
         <Text style={styles.summaryText}>
-          {nearbyToilets.length} within {USER_LOCATION_RADIUS_METERS} m • Tap card to select, swipe left for details
+          {t.nearby.summary(nearbyToilets.length, USER_LOCATION_RADIUS_METERS)}
         </Text>
       </View>
 
@@ -176,9 +177,9 @@ export default function NearbyToiletsScreen() {
               size={SIZES.headerCircleButton}
               color={COLORS.inactive}
             />
-            <Text style={styles.emptyTitle}>No toilets within 500 m</Text>
+            <Text style={styles.emptyTitle}>{t.nearby.emptyTitle}</Text>
             <Text style={styles.emptySubtitle}>
-              No matching public toilets were found inside a 500-meter radius of your location.
+              {t.nearby.emptySubtitle}
             </Text>
           </View>
         </View>
