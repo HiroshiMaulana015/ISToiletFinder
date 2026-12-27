@@ -1,4 +1,5 @@
 import { Alert, Linking, Platform } from 'react-native';
+import { Language, TRANSLATIONS } from '../constants/translations';
 
 export interface UserCoordinates {
   latitude: number;
@@ -32,6 +33,17 @@ export function calculateDistanceKm(
   return EARTH_RADIUS_KM * c;
 }
 
+// Calculates straight-line distance in meters between two GPS points.
+export function calculateDistanceMeters(
+  from: UserCoordinates,
+  to: UserCoordinates
+): number {
+  return (
+    calculateDistanceKm(from.latitude, from.longitude, to.latitude, to.longitude) *
+    1000
+  );
+}
+
 // Formats a distance in km into a readable label (e.g. "450 m" or "2.3 km").
 export function formatDistance(distanceKm: number): string {
   if (distanceKm < 1) {
@@ -45,7 +57,8 @@ export function formatDistance(distanceKm: number): string {
 export async function openToiletDirections(
   latitude: number,
   longitude: number,
-  name: string
+  name: string,
+  language: Language = 'en'
 ): Promise<void> {
   const encodedLabel = encodeURIComponent(name);
 
@@ -62,9 +75,7 @@ export async function openToiletDirections(
       await Linking.openURL(webFallbackUrl);
     }
   } catch {
-    Alert.alert(
-      'Could Not Open Maps',
-      'Unable to launch the maps application on your device.'
-    );
+    const t = TRANSLATIONS[language];
+    Alert.alert(t.maps.couldNotOpenTitle, t.maps.couldNotOpenBody);
   }
 }
